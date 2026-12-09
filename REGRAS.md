@@ -74,6 +74,10 @@ de onboarding de clínica nova.
   Nunca itere `retornos_status` assumindo que toda chave é um status. O contador "Alertas" do topo não conta adiados nem arquivados.
 - **Ordem dos alertas:** dentro de cada grupo, maior valor médio do procedimento primeiro (média de `plano_itens.valor`, agrupando
   pelo primeiro nome: "Botox", "botox " e "Botox (toxina…)" valem o mesmo), depois o mais atrasado.
+- **Celular:** o CSS de tela pequena de `index.html` fica em `@media(max-width:600px)`. Checkbox/radio têm regra global própria
+  (`input` tem `width:100%`, então sem ela viram gigantes). Cartões da agenda (`.ag-stats-grid`) e botões da lista de pacientes
+  (`.pa`) têm grade própria no celular. Para ver como fica: `FOTO=arquivo.png LARGURA=375 ALTURA=1200 JS="aba('pacientes',document.querySelector(\"[onclick*=\\\"aba('pacientes'\\\"]\"))" node tests/tela-principal.manual.js`
+  (o Chrome sem interface não passa de ~485 px de janela, por isso a página é aberta dentro de uma moldura de 375 px).
 - **Painel "Faltas e retornos por procedimento"** (aba Relatório): taxa de falta por período, por procedimento e por dia da semana,
   pacientes com 2+ faltas e retornos vencidos por procedimento. Só conta consultas fechadas (compareceu/faltou); cancelada não entra.
 - **`plano_itens` não tem chave estrangeira para `pacientes`:** nunca use `pacientes(...)` embutido nessa consulta (dá erro 400).

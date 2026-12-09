@@ -100,6 +100,8 @@ label{font-size:11px;font-weight:600;color:var(--ct);text-transform:uppercase;le
 input,select,textarea{padding:9px 11px;border:1.5px solid var(--borda);border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;background:var(--card);color:var(--txt);transition:border-color .15s;width:100%}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px rgba(29,158,117,.1)}
 textarea{resize:vertical;min-height:70px}
+/* marcar/escolher: sem isto herdam width:100% e padding de campo de texto e ficam gigantes (ex.: dias da semana em Configurações) */
+input[type=checkbox],input[type=radio]{width:auto;padding:0;border:0;box-shadow:none;accent-color:var(--verde);flex-shrink:0}
 .tl{display:flex;flex-direction:column;gap:7px;margin-top:6px}
 .ti{display:grid;grid-template-columns:1fr 90px 80px 80px 30px;gap:6px;align-items:center;background:var(--bg);border-radius:8px;padding:7px 9px}
 .ti select,.ti input{padding:6px 8px;font-size:13px}
@@ -228,6 +230,11 @@ textarea{resize:vertical;min-height:70px}
   .hdr h1{font-size:15px}
   .hdr-right{flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
   .hdr-date{display:none}
+  .ag-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  /* lista de pacientes: botões de ação em grade, todos do mesmo tamanho e fáceis de tocar (antes quebravam em linhas soltas) */
+  .pa{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .pa .btn{padding:9px 0!important;min-height:40px;display:flex;align-items:center;justify-content:center}
+  .pa .btn:first-child{grid-column:span 2}
 }
 
 @media print {
@@ -1748,7 +1755,7 @@ function renderListaAgendaAberta(){
   document.getElementById('ag-aberta-sub').textContent=lista.length?`${lista.length} pendente${lista.length!==1?'s':''} — das mais recentes para as mais antigas${lista.length>mostrar.length?` (mostrando ${mostrar.length})`:''}`:'Tudo em dia! 🎉';
   const antigas=lista.filter(c=>diasDesde(c.data)>30).length;
   const barra=lista.length?`<div id="ag-aberta-barra" style="position:sticky;top:0;background:var(--card);padding:0 0 8px;z-index:1">
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px"><input type="checkbox" id="ag-sel-todas" onchange="agAbertaSelecionar(this.checked?'todas':'nenhuma')" ${n===lista.length?'checked':''}/> Selecionar todas (${lista.length})</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px;text-transform:none;letter-spacing:0;color:inherit"><input type="checkbox" id="ag-sel-todas" style="width:22px;height:22px" onchange="agAbertaSelecionar(this.checked?'todas':'nenhuma')" ${n===lista.length?'checked':''}/> Selecionar todas (${lista.length})</label>
       ${antigas?`<button class="btn" style="padding:4px 10px;font-size:12px;margin-bottom:6px" onclick="agAbertaSelecionar('antigas')">📅 Só as com mais de 30 dias (${antigas})</button>`:''}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn" ${n?'':'disabled'} style="padding:6px 10px;font-size:12px;background:var(--verde);color:white;border-color:var(--verde)" onclick="resolverAgendaAbertaLote('realizado')">✅ Compareceram (${n})</button>
@@ -1760,7 +1767,7 @@ function renderListaAgendaAberta(){
   box.innerHTML=barra+mostrar.map(c=>{
     const [y,m,d]=c.data.split('-');
     return `<div style="border:1px solid var(--borda);border-radius:10px;padding:.6rem .75rem;margin-bottom:8px;display:flex;gap:10px">
-      <input type="checkbox" aria-label="Selecionar" style="margin-top:3px;flex-shrink:0" ${_agAbertaSel.has(c.id)?'checked':''} onchange="agAbertaMarcar('${c.id}',this.checked)"/>
+      <input type="checkbox" aria-label="Selecionar" style="margin-top:3px;flex-shrink:0;width:22px;height:22px" ${_agAbertaSel.has(c.id)?'checked':''} onchange="agAbertaMarcar('${c.id}',this.checked)"/>
       <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600">${escapeHtml(c.nome||'(sem nome)')}</div>
       <div style="font-size:12px;color:var(--ct);margin-bottom:6px">${d}/${m}/${y} ${(c.hora||'').slice(0,5)}${c.procedimento?' · '+escapeHtml(c.procedimento):''}</div>
@@ -4378,7 +4385,7 @@ function renderAgendaStats(){
   el.innerHTML=`
     <div style="background:var(--card);border-radius:12px;padding:12px;border:1px solid var(--borda);margin-bottom:2px">
       <div style="font-size:11px;font-weight:700;color:var(--ct);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">📅 Ocupação da Agenda — ${MESES_N[mes-1]} ${ano}</div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px">
+      <div class="ag-stats-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px">
         <div style="background:var(--verde-c);border-radius:10px;padding:10px;text-align:center;border:1px solid var(--verde)">
           <div style="font-size:10px;color:var(--verde-e);font-weight:700;text-transform:uppercase">Consultas</div>
           <div style="font-size:24px;font-weight:700;color:var(--verde-e)">${csAtivas.length}</div>

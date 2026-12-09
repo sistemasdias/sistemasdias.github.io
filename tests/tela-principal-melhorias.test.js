@@ -264,3 +264,25 @@ test('alertas: o botão do cartão abre o painel de adiar/dispensar e existe o f
   assert.match(html, /setFiltro\('adiado',this\)/);
   assert.match(html, /id="modal-adiar"/);
 });
+
+// ── celular ──
+test('celular: checkbox e radio não herdam width:100% do campo de texto (ficavam gigantes)', () => {
+  assert.match(html, /input\[type=checkbox\],input\[type=radio\]\{[^}]*width:auto[^}]*padding:0/);
+});
+
+test('celular: regras de tela pequena para cartões da agenda, botões da lista de pacientes e janelas', () => {
+  const mq = html.slice(html.indexOf('@media(max-width:600px){'), html.indexOf('@media print'));
+  assert.match(mq, /\.ag-stats-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important\}/);
+  assert.match(mq, /\.pa\{display:grid;grid-template-columns:repeat\(4,1fr\)/);
+  assert.match(mq, /\.pa \.btn\{[^}]*min-height:40px/);
+  assert.match(html, /class="ag-stats-grid"/);
+});
+
+test('celular: a página declara viewport e nenhum modal novo passa de 100% da largura', () => {
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1.0">/);
+  ['modal-ag-aberta', 'modal-adiar'].forEach(id => {
+    const m = html.slice(html.indexOf(`id="${id}"`), html.indexOf(`id="${id}"`) + 700);
+    assert.match(m, /width:100%;max-width:\d+px/, id);
+    assert.match(m, /padding:1rem/, id);
+  });
+});

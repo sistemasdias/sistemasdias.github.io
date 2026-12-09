@@ -72,15 +72,30 @@ setTimeout(async () => {
   const pre = document.createElement('pre'); pre.id = 'saida-teste'; pre.textContent = JSON.stringify(saida); document.body.appendChild(pre);
 }, 2500);
 </script></body>`;
-html = html.replace(/<\/body>\s*<\/html>\s*$/, roda + '\n</html>');
+// Modo foto: FOTO=arquivo.png [LARGURA=375] [ALTURA=1500] [JS="código a rodar antes da foto"] node tests/tela-principal.manual.js
+const FOTO = process.env.FOTO;
+const rodaFoto = `<script>setTimeout(()=>{try{${process.env.JS || ''}}catch(e){document.title='ERRO '+e}},2500)</script></body>`;
+html = html.replace(/<\/body>\s*<\/html>\s*$/, (FOTO || process.env.SONDA ? rodaFoto : roda) + '\n</html>');
 
 const srv = http.createServer((q, r) => {
   const nome = decodeURIComponent(q.url.split('?')[0]);
+  // /celular.html: a página dentro de uma moldura com a largura pedida (o Chrome sem interface não passa de ~485 px de janela mínima)
+  if (nome === '/celular.html') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return r.end(`<body style="margin:0;background:#888"><iframe id="f" src="/index.html" style="width:${process.env.LARGURA || 375}px;height:${process.env.ALTURA || 1500}px;border:0;background:white"></iframe><script>setInterval(()=>{try{document.title=document.getElementById('f').contentDocument.title}catch(e){}},300)</script></body>`); }
   if (nome === '/index.html') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return r.end(html); }
   const f = path.join(RAIZ, nome);
   if (!f.startsWith(RAIZ) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream' }); r.end(fs.readFileSync(f));
 }).listen(8779, async () => {
+  if (process.env.SONDA) { // SONDA=1 JS="código que devolve algo": imprime o resultado em vez de tirar foto
+    const r = await new Promise(res => execFile(navegador, ['--headless=new', '--disable-gpu', `--window-size=${process.env.LARGURA || 375},${process.env.ALTURA || 1500}`, '--virtual-time-budget=9000',
+      '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'sonda-')), '--dump-dom', 'http://localhost:8779/celular.html'], { encoding: 'utf8', timeout: 90000, maxBuffer: 50e6 }, (e, out) => res(out || '')));
+    srv.close(); console.log((r.match(/<title>([\s\S]*?)<\/title>/) || [])[1]); return;
+  }
+  if (FOTO) {
+    await new Promise(res => execFile(navegador, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--window-size=${process.env.LARGURA || 375},${process.env.ALTURA || 1500}`, '--force-device-scale-factor=1', '--virtual-time-budget=9000',
+      '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'foto-')), '--screenshot=' + FOTO, 'http://localhost:8779/celular.html'], { timeout: 90000 }, () => res()));
+    srv.close(); console.log('foto salva em', FOTO); return;
+  }
   const p = await new Promise(res => execFile(navegador, ['--headless=new', '--disable-gpu', '--enable-logging=stderr', '--v=0', '--virtual-time-budget=9000',
     '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'tela-')), '--dump-dom', 'http://localhost:8779/index.html'], { encoding: 'utf8', timeout: 90000, maxBuffer: 50e6 }, (err, stdout, stderr) => res({ stdout, stderr, status: err ? err.code : 0 })));
   srv.close(); if (process.env.DEBUG_TELA) console.log('status', p.status, p.signal, 'saida', (p.stdout||'').length, (p.stdout||'').slice(0,300), (p.stderr||'').slice(-600));
