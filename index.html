@@ -610,6 +610,15 @@ textarea{resize:vertical;min-height:70px}
       </div>
       <div id="rel-retornos-vencidos"></div>
     </div>
+    <div class="card" id="card-painel-faltas">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+        <div style="font-size:15px;font-weight:700">📉 Faltas e retornos por procedimento</div>
+        <select id="pf-periodo" onchange="renderPainelFaltas()" style="padding:6px 10px;font-size:12px;border:1.5px solid var(--borda);border-radius:20px;background:var(--card)">
+          <option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option>
+        </select>
+      </div>
+      <div id="painel-faltas"></div>
+    </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px">
         <div style="font-size:13px;font-weight:600;color:var(--txt)">😴 Pacientes sem voltar (reativação)</div>
@@ -1592,6 +1601,9 @@ function mostrarTelaBloqueada(){
 }
 
 async function carregar(){
+  // A lista de pacientes não depende da configuração da clínica: pede as duas coisas ao mesmo tempo
+  // (antes uma esperava a outra terminar, somando as duas esperas na abertura).
+  const _pedidoPacs=db.from('pacientes').select('*').order('nome');
   await window.CLINICA_CONFIG_PRONTO;
   if(window.CLINICA_BLOQUEADA){ mostrarTelaBloqueada(); return; }
   document.getElementById('hdr-nome-clinica').firstChild.textContent = CLINICA_CONFIG.nome+' ';
@@ -1599,11 +1611,15 @@ async function carregar(){
   document.title = 'Clínica '+CLINICA_CONFIG.nome;
   const msgSuporte = encodeURIComponent(`Olá! Sou da ${CLINICA_CONFIG.nome} e preciso de ajuda com o sistema.`);
   document.getElementById('btn-suporte-wpp').href = `https://wa.me/5517982113993?text=${msgSuporte}`;
-  const{data,error}=await db.from('pacientes').select('*').order('nome');
+  const{data,error}=await _pedidoPacs;
   if(error){toast('Erro ao carregar','vermelho');return;}
   pacs=data||[]; window._pacsOk=true;
   try{sessionStorage.setItem('pacs_cache',JSON.stringify(pacs));}catch(e){}
-  stats();renderHoje();renderAlertas();renderPac();renderRel();initSelectAnivMes();renderAniversariantesMes();renderRetornosVencidos();renderInativas();
+  // Primeiro o que aparece na tela inicial; o resto (lista completa, relatório, aniversários...) logo depois,
+  // sem travar o primeiro desenho da página.
+  stats();renderHoje();renderAlertas();
+  const _resto=()=>{renderPac();renderRel();try{renderPainelFaltas();}catch(e){}initSelectAnivMes();renderAniversariantesMes();renderRetornosVencidos();renderInativas();};
+  if('requestIdleCallback' in window) requestIdleCallback(_resto,{timeout:1200}); else setTimeout(_resto,0);
 }
 
 async function carregarAgenda(){
@@ -1614,7 +1630,7 @@ async function carregarAgenda(){
     renderCal();renderConsDia(agDia);renderConsMes();renderHoje();renderAgendaStats();renderLembretesAmanha();
     return;
   }
-  consultas=data||[];renderCal();renderConsDia(agDia);renderConsMes();renderHoje();renderAgendaStats();renderLembretesAmanha();renderInativas();
+  consultas=data||[];renderCal();renderConsDia(agDia);renderConsMes();renderHoje();renderAgendaStats();renderLembretesAmanha();renderInativas();try{renderPainelFaltas();}catch(e){}
 }
 
 function stats(){
@@ -1719,21 +1735,84 @@ function renderAgendaAberta(){
 }
 function abrirAgendaAberta(){ document.getElementById('modal-ag-aberta').style.display='flex'; renderListaAgendaAberta(); }
 function fecharModalAgendaAberta(){ const m=document.getElementById('modal-ag-aberta'); if(m) m.style.display='none'; }
+// Seleção em lote: marca várias consultas de uma vez (uma única gravação), com desfazer do último lote.
+let _agAbertaSel=new Set(), _agAbertaMax=40, _agAbertaUndo=null;
+const _ROTULO_DESFECHO={realizado:'compareceu',faltou:'faltou',cancelado:'cancelada'};
+function diasDesde(dataISO){ const h=new Date(); h.setHours(0,0,0,0); return Math.floor((h-new Date(dataISO+'T12:00:00'))/86400000); }
 function renderListaAgendaAberta(){
   const lista=consultasSemDesfecho(), box=document.getElementById('ag-aberta-lista');
-  const MAX=40;
-  document.getElementById('ag-aberta-sub').textContent=lista.length?`${lista.length} pendente${lista.length!==1?'s':''} — das mais recentes para as mais antigas${lista.length>MAX?` (mostrando ${MAX})`:''}`:'Tudo em dia! 🎉';
-  box.innerHTML=lista.slice(0,MAX).map(c=>{
+  const ids=new Set(lista.map(c=>c.id));
+  [..._agAbertaSel].forEach(i=>{ if(!ids.has(i)) _agAbertaSel.delete(i); });
+  const n=_agAbertaSel.size, mostrar=lista.slice(0,_agAbertaMax);
+  document.getElementById('ag-aberta-sub').textContent=lista.length?`${lista.length} pendente${lista.length!==1?'s':''} — das mais recentes para as mais antigas${lista.length>mostrar.length?` (mostrando ${mostrar.length})`:''}`:'Tudo em dia! 🎉';
+  const antigas=lista.filter(c=>diasDesde(c.data)>30).length;
+  const barra=lista.length?`<div id="ag-aberta-barra" style="position:sticky;top:0;background:var(--card);padding:0 0 8px;z-index:1">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px"><input type="checkbox" id="ag-sel-todas" onchange="agAbertaSelecionar(this.checked?'todas':'nenhuma')" ${n===lista.length?'checked':''}/> Selecionar todas (${lista.length})</label>
+      ${antigas?`<button class="btn" style="padding:4px 10px;font-size:12px;margin-bottom:6px" onclick="agAbertaSelecionar('antigas')">📅 Só as com mais de 30 dias (${antigas})</button>`:''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" ${n?'':'disabled'} style="padding:6px 10px;font-size:12px;background:var(--verde);color:white;border-color:var(--verde)" onclick="resolverAgendaAbertaLote('realizado')">✅ Compareceram (${n})</button>
+        <button class="btn" ${n?'':'disabled'} style="padding:6px 10px;font-size:12px" onclick="resolverAgendaAbertaLote('faltou')">❌ Faltaram (${n})</button>
+        <button class="btn" ${n?'':'disabled'} style="padding:6px 10px;font-size:12px" onclick="resolverAgendaAbertaLote('cancelado')">🚫 Canceladas (${n})</button>
+      </div>
+      ${_agAbertaUndo?`<button class="btn" style="margin-top:6px;padding:4px 10px;font-size:12px;color:var(--vermelho)" onclick="desfazerLoteAgendaAberta()">↩ Desfazer o último lote (${_agAbertaUndo.ids.length})</button>`:''}
+    </div>`:(_agAbertaUndo?`<button class="btn" style="padding:4px 10px;font-size:12px;color:var(--vermelho)" onclick="desfazerLoteAgendaAberta()">↩ Desfazer o último lote (${_agAbertaUndo.ids.length})</button>`:'');
+  box.innerHTML=barra+mostrar.map(c=>{
     const [y,m,d]=c.data.split('-');
-    return `<div style="border:1px solid var(--borda);border-radius:10px;padding:.6rem .75rem;margin-bottom:8px">
+    return `<div style="border:1px solid var(--borda);border-radius:10px;padding:.6rem .75rem;margin-bottom:8px;display:flex;gap:10px">
+      <input type="checkbox" aria-label="Selecionar" style="margin-top:3px;flex-shrink:0" ${_agAbertaSel.has(c.id)?'checked':''} onchange="agAbertaMarcar('${c.id}',this.checked)"/>
+      <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600">${escapeHtml(c.nome||'(sem nome)')}</div>
       <div style="font-size:12px;color:var(--ct);margin-bottom:6px">${d}/${m}/${y} ${(c.hora||'').slice(0,5)}${c.procedimento?' · '+escapeHtml(c.procedimento):''}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn" style="padding:5px 10px;font-size:12px;background:var(--verde);color:white;border-color:var(--verde)" onclick="resolverAgendaAberta('${c.id}','realizado')">✅ Compareceu</button>
         <button class="btn" style="padding:5px 10px;font-size:12px" onclick="resolverAgendaAberta('${c.id}','faltou')">❌ Faltou</button>
         <button class="btn" style="padding:5px 10px;font-size:12px" onclick="resolverAgendaAberta('${c.id}','cancelado')">🚫 Cancelada</button>
-      </div></div>`;
-  }).join('');
+      </div></div></div>`;
+  }).join('')+(lista.length>mostrar.length?`<button class="btn" style="width:100%;margin-bottom:8px" onclick="_agAbertaMax+=40;renderListaAgendaAberta()">Mostrar mais 40</button>`:'');
+}
+function agAbertaMarcar(id,on){ if(on) _agAbertaSel.add(id); else _agAbertaSel.delete(id); renderListaAgendaAberta(); }
+function agAbertaSelecionar(modo){
+  const lista=consultasSemDesfecho();
+  _agAbertaSel=new Set(modo==='nenhuma'?[]:modo==='antigas'?lista.filter(c=>diasDesde(c.data)>30).map(c=>c.id):lista.map(c=>c.id));
+  renderListaAgendaAberta();
+}
+async function resolverAgendaAbertaLote(status){
+  const abertas=new Map(consultasSemDesfecho().map(c=>[c.id,c]));
+  const ids=[..._agAbertaSel].filter(id=>abertas.has(id));
+  if(!ids.length) return;
+  if(!confirm(`Marcar ${ids.length} consulta${ids.length!==1?'s':''} como "${_ROTULO_DESFECHO[status]}"?\n\nVocê poderá desfazer logo em seguida.`)) return;
+  const anterior={}; ids.forEach(id=>{ anterior[id]=abertas.get(id).status; });
+  const feitos=[];
+  for(let i=0;i<ids.length;i+=50){
+    const parte=ids.slice(i,i+50);
+    const res=await db.from('agenda').update({status}).in('id',parte).select('id');
+    if(res.error){ console.warn('[lote-agenda]',res.error); break; }
+    (res.data||[]).forEach(r=>feitos.push(r.id));
+  }
+  feitos.forEach(id=>{ const c=consultas.find(x=>x.id===id); if(c) c.status=status; });
+  _agAbertaSel=new Set();
+  if(feitos.length){
+    _agAbertaUndo={ids:feitos,anterior,status};
+    await logAuditoria('Consultas passadas fechadas em lote',`${feitos.length} → ${status}`,null);
+  }
+  toast(feitos.length===ids.length?`${feitos.length} consulta${feitos.length!==1?'s':''} fechada${feitos.length!==1?'s':''} ✓`:`Fechei ${feitos.length} de ${ids.length} — tente de novo nas restantes`,feitos.length===ids.length?'verde':'vermelho');
+  renderAgendaAberta(); renderListaAgendaAberta(); renderHoje(); try{renderCal();renderConsDia(agDia);renderConsMes();renderAgendaStats();}catch(e){}
+}
+async function desfazerLoteAgendaAberta(){
+  const u=_agAbertaUndo; if(!u) return;
+  const porStatus={}; u.ids.forEach(id=>{ (porStatus[u.anterior[id]]=porStatus[u.anterior[id]]||[]).push(id); });
+  for(const [st,lista] of Object.entries(porStatus)){
+    for(let i=0;i<lista.length;i+=50){
+      const parte=lista.slice(i,i+50);
+      const res=await db.from('agenda').update({status:st}).in('id',parte).select('id');
+      if(res.error){ toast('Não consegui desfazer tudo — tente de novo','vermelho'); return; }
+      parte.forEach(id=>{ const c=consultas.find(x=>x.id===id); if(c) c.status=st; });
+    }
+  }
+  await logAuditoria('Lote de consultas desfeito',`${u.ids.length} voltaram para pendente`,null);
+  _agAbertaUndo=null;
+  toast('Lote desfeito ✓','verde');
+  renderAgendaAberta(); renderListaAgendaAberta(); renderHoje(); try{renderCal();renderConsDia(agDia);renderConsMes();renderAgendaStats();}catch(e){}
 }
 async function resolverAgendaAberta(id,status){
   const res=await db.from('agenda').update({status}).eq('id',id).select();
@@ -1741,6 +1820,52 @@ async function resolverAgendaAberta(id,status){
   const c=consultas.find(x=>x.id===id); if(c) c.status=status;
   await logAuditoria('Consulta passada fechada',`${c?.nome||id} → ${status} · ${c?.data||''} ${(c?.hora||'').slice(0,5)}`,c?.paciente_id||null);
   renderAgendaAberta(); renderHoje(); try{renderCal();renderConsDia(agDia);renderConsMes();renderAgendaStats();}catch(e){}
+}
+
+// ── Painel de faltas e retornos por procedimento ──
+// Só conta consultas já fechadas (compareceu / faltou). Cancelada não entra na taxa de falta.
+function calcularPainelFaltas(cons,dias,hojeISO,hojeDate){
+  const corte=new Date(hojeDate); corte.setDate(corte.getDate()-dias);
+  const corteISO=_dataLocalISO(corte);
+  const fech=cons.filter(c=>c.data&&c.data>=corteISO&&c.data<hojeISO&&(c.status==='realizado'||c.status==='faltou'));
+  const faltou=fech.filter(c=>c.status==='faltou').length;
+  const agrupa=(chaveFn)=>{ const m={}; fech.forEach(c=>{ const k=chaveFn(c); if(!k) return; (m[k]=m[k]||{total:0,faltas:0}); m[k].total++; if(c.status==='faltou') m[k].faltas++; }); return m; };
+  const porProc=agrupa(c=>(c.procedimento||'').trim()||'(sem procedimento)');
+  const DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+  const porDia=agrupa(c=>DIAS[new Date(c.data+'T12:00:00').getDay()]);
+  const reincidentes={}; fech.filter(c=>c.status==='faltou').forEach(c=>{ const k=c.paciente_id||c.nome; if(!k) return; (reincidentes[k]=reincidentes[k]||{nome:c.nome,id:c.paciente_id,faltas:0}).faltas++; });
+  return { total:fech.length, faltou, taxa:fech.length?faltou/fech.length:0, porProc, porDia, reincidentes:Object.values(reincidentes).filter(r=>r.faltas>=2).sort((a,b)=>b.faltas-a.faltas) };
+}
+function retornosVencidosPorProcedimento(lista){
+  const m={};
+  (lista||[]).forEach(p=>(p.tratamentos_adicionais||[]).forEach(t=>{
+    const d=dias(t.dataRetorno);
+    if(d===null||d>=0) return;
+    if(getStatusRetorno(p,t.nome)==='arquivado') return;
+    m[t.nome]=(m[t.nome]||0)+1;
+  }));
+  return m;
+}
+function renderPainelFaltas(){
+  const el=document.getElementById('painel-faltas'); if(!el) return;
+  const n=parseInt(document.getElementById('pf-periodo')?.value||90);
+  const r=calcularPainelFaltas(consultas||[],n,HOJE_STR,new Date());
+  const pct=v=>(v*100).toFixed(0)+'%';
+  const barra=(ob)=>Object.entries(ob).filter(([,v])=>v.total>=2).sort((a,b)=>b[1].total-a[1].total).slice(0,8).map(([k,v])=>{
+    const t=v.faltas/v.total, cor=t>=.25?'var(--vermelho)':t>=.12?'#c2570c':'var(--verde)';
+    return `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:5px"><div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(k)}</div><div style="width:90px;height:8px;background:var(--borda);border-radius:4px;overflow:hidden"><div style="width:${Math.min(100,t*100*2)}%;height:100%;background:${cor}"></div></div><div style="width:92px;text-align:right;color:var(--ct)">${pct(t)} <span style="font-size:11px">(${v.faltas}/${v.total})</span></div></div>`;
+  }).join('')||'<div style="font-size:12px;color:var(--ct)">Poucos dados no período.</div>';
+  const ret=Object.entries(retornosVencidosPorProcedimento(pacs)).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  el.innerHTML=r.total?`
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <div style="flex:1;min-width:120px;background:var(--bg);border-radius:10px;padding:10px"><div style="font-size:22px;font-weight:700">${pct(r.taxa)}</div><div style="font-size:12px;color:var(--ct)">taxa de falta</div></div>
+      <div style="flex:1;min-width:120px;background:var(--bg);border-radius:10px;padding:10px"><div style="font-size:22px;font-weight:700">${r.faltou}</div><div style="font-size:12px;color:var(--ct)">faltas em ${r.total} consultas</div></div>
+    </div>
+    <div style="font-size:12px;font-weight:700;margin:8px 0 6px">Por procedimento</div>${barra(r.porProc)}
+    <div style="font-size:12px;font-weight:700;margin:12px 0 6px">Por dia da semana</div>${barra(r.porDia)}
+    ${r.reincidentes.length?`<div style="font-size:12px;font-weight:700;margin:12px 0 6px">Pacientes com 2 ou mais faltas</div>${r.reincidentes.slice(0,8).map(x=>`<div style="font-size:12.5px;margin-bottom:4px">${x.id?`<a href="paciente.html?id=${x.id}">${escapeHtml(x.nome||'')}</a>`:escapeHtml(x.nome||'')} · ${x.faltas} faltas</div>`).join('')}`:''}`
+    :'<div style="font-size:12.5px;color:var(--ct)">Nenhuma consulta fechada neste período. Feche as pendentes na tela inicial para ver os números.</div>';
+  el.innerHTML+=`<div style="font-size:12px;font-weight:700;margin:12px 0 6px">Retornos vencidos por procedimento</div>${ret.length?ret.map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${escapeHtml(k)}</span><b>${v}</b></div>`).join(''):'<div style="font-size:12px;color:var(--ct)">Nenhum retorno vencido. 🎉</div>'}`;
 }
 
 // Faturamento bruto x líquido (descontando a taxa da maquininha, quando configurada).
@@ -2030,12 +2155,34 @@ function renderAlertas(){
   todos.sort((a,b)=>a._d-b._d);
   let filtrados=todos;
   if(filtroAtivo==='pendente') filtrados=todos.filter(p=>p._status==='pendente'&&p._d>=0);
-  if(filtroAtivo==='instagram') lista=lista.filter(p=>p.instagram);
+  if(filtroAtivo==='instagram') filtrados=todos.filter(p=>p.instagram);
   else if(filtroAtivo==='aguardando') filtrados=todos.filter(p=>p._status==='aguardando');
   else if(filtroAtivo==='atrasado') filtrados=todos.filter(p=>p._d<0);
   if(!filtrados.length){el.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><p>Nenhum alerta${filtroAtivo!=='todos'?' nesta categoria':''}.</p></div>`;return;}
-  el.innerHTML=filtrados.map(p=>cardAlerta(p,p._d,p._t.nome)).join('');
+  el.innerHTML=htmlAlertasAgrupados(filtrados);
 }
+
+// Alertas agrupados por urgência: o que está atrasado aparece primeiro e as listas longas ficam recolhidas.
+const ALERTAS_POR_GRUPO=25; let _alertasMax={};
+const GRUPOS_ALERTA=[
+  {id:'atrasado',titulo:'🔴 Atrasados',cor:'var(--vermelho)',aberto:true, pega:p=>p._d<0},
+  {id:'semana',  titulo:'🟠 Esta semana (até 7 dias)',cor:'#c2570c',aberto:true, pega:p=>p._d>=0&&p._d<=7},
+  {id:'proximos',titulo:'🟡 Próximos',cor:'#9a7b00',aberto:false, pega:p=>p._d>7},
+];
+function htmlAlertasAgrupados(lista){
+  return GRUPOS_ALERTA.map(g=>{
+    const itens=lista.filter(g.pega);
+    if(!itens.length) return '';
+    const lim=_alertasMax[g.id]||ALERTAS_POR_GRUPO;
+    const mais=itens.length>lim?`<button class="btn" style="width:100%;margin:6px 0" onclick="_alertasMax['${g.id}']=(_alertasMax['${g.id}']||${ALERTAS_POR_GRUPO})+${ALERTAS_POR_GRUPO};renderAlertas()">Mostrar mais ${ALERTAS_POR_GRUPO} (faltam ${itens.length-lim})</button>`:'';
+    return `<details class="alerta-grupo" ${(_alertaGrupoAberto[g.id]!==undefined?_alertaGrupoAberto[g.id]:g.aberto)?'open':''} ontoggle="_alertaGrupoAberto['${g.id}']=this.open" style="margin-bottom:10px">
+      <summary style="cursor:pointer;font-size:13px;font-weight:700;color:${g.cor};padding:6px 2px">${g.titulo} · ${itens.length}</summary>
+      ${itens.slice(0,lim).map(p=>cardAlerta(p,p._d,p._t.nome)).join('')}${mais}
+    </details>`;
+  }).join('');
+}
+let _alertaGrupoAberto={};
+
 
 // RENDER PACIENTES
 function renderPac(){
@@ -5562,11 +5709,14 @@ async function marcarAnamnesesRevisada(){
 async function renderAtendPendentes(){
   const el=document.getElementById('sec-atend-pendentes');
   if(!el) return;
-  const{data}=await db.from('plano_itens')
-    .select('id,procedimento,valor,data_realizacao,paciente_id,pacientes(nome,telefone)')
+  // Sem "pacientes(...)" embutido: plano_itens não tem chave estrangeira para pacientes, então a consulta
+  // inteira dava erro 400 e o card nunca aparecia. O nome vem da lista de pacientes já carregada.
+  const{data,error}=await db.from('plano_itens')
+    .select('id,procedimento,valor,data_realizacao,paciente_id')
     .eq('status','pendente')
     .order('data_realizacao',{ascending:false});
-  const pend=data||[];
+  if(error){ console.warn('[atend-pendentes]',error); el.style.display='none'; return; }
+  const pend=(data||[]).map(i=>({...i,pacientes:(pacs||[]).find(p=>p.id===i.paciente_id)||null}));
   if(!pend.length){el.style.display='none';return;}
   const porPaciente={};
   pend.forEach(item=>{
@@ -6551,7 +6701,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   </div>
 </div>
 <div id="modal-ag-aberta" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3500;align-items:center;justify-content:center;padding:1rem">
-  <div style="background:var(--card);border-radius:16px;padding:1.25rem;width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column">
+  <div style="background:var(--card);border-radius:16px;padding:1.25rem;width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column">
     <div style="font-size:15px;font-weight:700">⏳ Consultas passadas sem resultado</div>
     <div id="ag-aberta-sub" style="font-size:12.5px;color:var(--ct);margin:2px 0 .75rem"></div>
     <div id="ag-aberta-lista" style="overflow-y:auto;flex:1"></div>

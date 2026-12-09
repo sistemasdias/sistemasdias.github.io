@@ -60,6 +60,21 @@ de onboarding de clínica nova.
 - Se alguém "não vê a atualização": fechar todas as abas do sistema e abrir
   de novo com internet. Se persistir, no navegador: apagar dados do site.
 
+## Tela principal (index.html): fechamento em lote, alertas e painel de faltas
+
+- **Consultas passadas sem resultado:** o modal "Resolver agora" tem caixinhas, "Selecionar todas", "Só as com mais de 30 dias" e
+  três botões em lote (compareceram / faltaram / canceladas). Grava em blocos de 50, registra **uma** linha na auditoria e guarda o
+  estado anterior para o botão "Desfazer o último lote" (vale só até recarregar a página). Só mexe em consulta passada com status
+  agendado, pendente ou confirmado.
+- **Alertas de retorno:** agrupados em Atrasados, Esta semana (até 7 dias) e Próximos (este último começa recolhido), 25 por vez.
+- **Painel "Faltas e retornos por procedimento"** (aba Relatório): taxa de falta por período, por procedimento e por dia da semana,
+  pacientes com 2+ faltas e retornos vencidos por procedimento. Só conta consultas fechadas (compareceu/faltou); cancelada não entra.
+- **`plano_itens` não tem chave estrangeira para `pacientes`:** nunca use `pacientes(...)` embutido nessa consulta (dá erro 400).
+  Pegue o nome na lista `pacs` já carregada.
+- **Abertura:** `carregar()` pede os pacientes ao mesmo tempo que a configuração da clínica e desenha primeiro a tela de hoje;
+  lista completa, relatório e aniversários vêm logo depois (`requestIdleCallback`).
+- Teste manual com o Chrome (fora do `npm test`): `node tests/tela-principal.manual.js`.
+
 ## Segurança das páginas (CSP, SRI) e das funções (CORS)
 
 - **CSP:** toda página `.html` tem um `<meta http-equiv="Content-Security-Policy">` logo depois do `<meta charset>`. Ele limita
