@@ -95,3 +95,30 @@ test('imprimirSelecionados: se um documento falhar, os outros continuam e o usu�
   assert.ok(a.toasts.some(([m, t]) => t === 'vermelho' && /orcamento/.test(m)));
   assert.match(a.el('multi-bar-txt').textContent, /^2 documentos prontos/);
 });
+
+// ── atalhos (combos) ──
+test('combos: só usam documentos que existem como card, sem repetir, e todo botão aponta para um combo', () => {
+  // COMBOS_DOCS é um objeto de várias linhas: extrai e avalia o literal
+  const m = codigo.match(/const COMBOS_DOCS=(\{[\s\S]*?\n\});/);
+  assert.ok(m, 'COMBOS_DOCS não encontrado');
+  const combos = new Function('return ' + m[1])();
+  Object.entries(combos).forEach(([id, tipos]) => {
+    assert.ok(tipos.length >= 2, id);
+    assert.strictEqual(new Set(tipos).size, tipos.length, 'repetido em ' + id);
+    tipos.forEach(t => assert.ok(cards.includes(t), `${id}: "${t}" não é um card`));
+  });
+  [...html.matchAll(/marcarCombo\('([a-z]+)'\)/g)].forEach(b => assert.ok(combos[b[1]], 'botão sem combo: ' + b[1]));
+});
+
+test('marcarCombo: marca só os documentos do combo e troca a marcação anterior', () => {
+  const caixas = ['anamnese', 'termo-botox', 'termo-preenchimento', 'autorizacao-imagem', 'atestado'].map(value => ({ value, checked: value === 'atestado' }));
+  let atualizou = 0;
+  const document = { querySelectorAll: () => caixas };
+  const m = codigo.match(/const COMBOS_DOCS=(\{[\s\S]*?\n\});/);
+  const { marcarCombo } = montarDeCodigo(codigo, ['marcarCombo'], { document, atualizarSelecaoDocs: () => { atualizou++; }, COMBOS_DOCS: new Function('return ' + m[1])() });
+  marcarCombo('toxina');
+  assert.deepStrictEqual(caixas.filter(c => c.checked).map(c => c.value), ['anamnese', 'termo-botox', 'autorizacao-imagem']);
+  assert.strictEqual(atualizou, 1);
+  marcarCombo('inexistente');
+  assert.strictEqual(caixas.filter(c => c.checked).length, 0);
+});

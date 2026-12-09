@@ -43,6 +43,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);min-
 .doc-sel input{width:20px;height:20px;cursor:pointer;accent-color:var(--verde)}
 .sel-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .sel-bar-txt{flex:1;min-width:180px;font-size:12px;color:var(--ct)}
+.sel-combos{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sel-combos .btn{padding:6px 12px;font-size:12px}
 .multi-bar{position:sticky;top:56px;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 1.5rem;background:var(--verde-c);border-bottom:1px solid var(--borda);font-size:13px;font-weight:600;color:var(--verde-e)}
 .doc-icon{font-size:28px;margin-bottom:8px}
 .doc-titulo{font-size:13px;font-weight:600;color:var(--txt)}
@@ -318,6 +320,12 @@ div.doc-local-data{text-align:right;margin-top:10px}
       <span class="sel-bar-txt" id="sel-docs-txt">Dica: marque os quadradinhos dos documentos que quer imprimir juntos.</span>
       <button class="btn" id="sel-docs-limpar" onclick="limparSelecaoDocs()" style="display:none">Limpar</button>
       <button class="btn pri" id="sel-docs-imprimir" onclick="imprimirSelecionados()" disabled>🖨️ Imprimir selecionados</button>
+    </div>
+    <div class="sel-combos no-print" id="sel-combos">
+      <span class="sel-bar-txt" style="flex:none">Atalhos:</span>
+      <button class="btn" onclick="marcarCombo('toxina')">💉 Toxina</button>
+      <button class="btn" onclick="marcarCombo('preenchimento')">💉 Preenchimento</button>
+      <button class="btn" onclick="marcarCombo('bioestimulador')">💉 Bioestimuladores</button>
     </div>
     <div class="doc-grid">
       <div class="doc-card" onclick="abrirDoc('anamnese')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="anamnese" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">📋</div><div class="doc-titulo">Ficha de Anamnese</div><div class="doc-sub">Completa</div></div>
@@ -3097,6 +3105,19 @@ function atualizarSelecaoDocs(){
   document.getElementById('sel-docs-txt').textContent=n
     ? `${n} documento${n>1?'s':''} marcado${n>1?'s':''} — saem na ordem dos cards, preenchidos com os dados da paciente.`
     : 'Dica: marque os quadradinhos dos documentos que quer imprimir juntos.';
+}
+// Atalhos: marcam de uma vez os documentos que costumam ir juntos num procedimento (a Dra. ainda pode
+// marcar/desmarcar à mão antes de imprimir). Para mudar um combo, edite a lista de tipos aqui — os tipos são
+// os mesmos dos cards (um teste confere que existem).
+const COMBOS_DOCS={
+  toxina:['anamnese','termo-botox','autorizacao-imagem'],
+  preenchimento:['anamnese','termo-preenchimento','autorizacao-imagem'],
+  bioestimulador:['anamnese','termo-bioestimulador','autorizacao-imagem'],
+};
+function marcarCombo(id){
+  const tipos=COMBOS_DOCS[id]||[];
+  document.querySelectorAll('#sec-docs .doc-sel input').forEach(i=>{i.checked=tipos.includes(i.value);});
+  atualizarSelecaoDocs();
 }
 function limparSelecaoDocs(){
   document.querySelectorAll('#sec-docs .doc-sel input').forEach(i=>{i.checked=false;});

@@ -120,6 +120,23 @@ lançamentos, WhatsApp). Vem da função `admin_saude_clinicas()`, que só respo
 e-mail e devolve apenas totais — nunca dados de pacientes (LGPD). Vermelho = vale uma
 mensagem perguntando se a clínica precisa de ajuda.
 
+## Backup diário criptografado
+
+`backup-diario.yml` (todo dia 03h, e manual) baixa as tabelas com `backup.js`, **criptografa** cada `.json` com
+`backup-cripto.js` e só então envia ao repositório privado `clinica-backups`. Esquema: AES-256-GCM por arquivo, chave
+trancada com a chave pública RSA-4096 `backup-chave-publica.pem` (está neste repositório; só tranca). A **chave privada**
+(`backup-chave-privada.pem`) fica fora do GitHub — hoje em `Documentos\\chaves-backup-sistemasdias` no computador do dono;
+**guarde uma cópia no gerenciador de senhas e outra offline. Sem ela os backups novos não abrem.** Se o passo de
+criptografia falhar, o job para antes de copiar qualquer coisa (nunca cai para texto puro).
+
+- Restaurar: `node backup-cripto.js descriptografar <pasta-do-dia> <chave-privada.pem>` gera os `.json` ao lado dos `.enc`.
+- Trocar de chave: `node backup-cripto.js gerar-chaves <pasta>`, substituir `backup-chave-publica.pem` e guardar a nova
+  privada; backups antigos só abrem com a privada antiga — guarde as duas.
+- O histórico do repositório de backups anterior a esta mudança continua em texto puro; se quiser eliminá-lo (LGPD),
+  é preciso reescrever/limpar aquele repositório à mão.
+- O workflow agora também roda com `permissions: contents: read` e o token do repo de backups entra por variável de ambiente.
+- Teste: `tests/backup-cripto.test.js`.
+
 ## Testes automáticos
 
 `npm test` (só precisa do Node, sem instalar nada) roda os testes da pasta `tests/`:

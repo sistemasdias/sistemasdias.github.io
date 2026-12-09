@@ -5,6 +5,9 @@ on:
     - cron: '0 6 * * *'   # 03:00 (horário de Brasília) todos os dias
   workflow_dispatch: {}    # permite rodar manualmente pelo botão "Run workflow"
 
+permissions:
+  contents: read           # o job só lê este repositório; quem escreve no repo de backups é o BACKUP_REPO_TOKEN
+
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -18,9 +21,16 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node backup.js
 
+      # LGPD: dados de saúde nunca vão em texto puro. Cada .json vira .json.enc (AES-256-GCM, chave trancada com a
+      # chave pública RSA do repositório). Se falhar, o job para ANTES de copiar qualquer coisa. Ver REGRAS.md → Backup.
+      - name: Criptografar o backup
+        run: node backup-cripto.js criptografar backups backup-chave-publica.pem
+
       - name: Clonar repositório privado de backups
+        env:
+          BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
         run: |
-          git clone https://x-access-token:${{ secrets.BACKUP_REPO_TOKEN }}@github.com/sistemasdias/clinica-backups.git backup-repo
+          git clone "https://x-access-token:${BACKUP_REPO_TOKEN}@github.com/sistemasdias/clinica-backups.git" backup-repo
 
       - name: Copiar backup de hoje
         run: cp -r backups/* backup-repo/
