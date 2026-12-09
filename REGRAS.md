@@ -156,8 +156,15 @@ Pontos que não são óbvios:
   os documentos juntos. Por isso anamnese/odontograma/orçamento impressos em lote saem sem a rubrica no rodapé.
 - `body.multi-print .main` precisa continuar `display:block` na impressão: a regra do receituário simples esconde `.main`, e
   anamnese, termos, autorização e orçamento ficam dentro do `.main`.
-- Teste: `tests/documentos-lote.test.js`. O encaixe físico em A4 de cada combinação não é coberto — conferir com o PDF
-  de impressão (seção "Testes automáticos") ao mexer no CSS de impressão.
+  Atenção: a regra do receituário simples é `body:has(#panel-receituario-simples.active) .main`, mais específica que
+  `body.multi-print .main`; por isso há um 2º seletor `body.multi-print:has(#panel-receituario-simples.active) .main`.
+  Sem ele, qualquer termo marcado junto com o receituário simples some do papel (bug pego pelo teste de impressão).
+- Teste da lógica: `tests/documentos-lote.test.js` (roda no `npm test`).
+- **Teste de impressão de verdade:** `node tests/imprimir-pdf.manual.js` (fora do `npm test`; precisa do Chrome ou Edge).
+  Abre a tela de Documentos com um banco falso (sem dado real), imprime em PDF e confere que as folhas do lote são a
+  soma das folhas de cada documento impresso sozinho. Rode sempre que mexer no CSS de impressão.
+  `COMBOS="a,b;c,d"` testa só essas combinações. Neste computador só o Chrome gera PDF sem interface (o Edge sai sem
+  erro e sem arquivo).
 
 ## Confirmação da consulta pela paciente (WhatsApp)
 

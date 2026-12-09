@@ -274,7 +274,8 @@ div.doc-local-data{text-align:right;margin-top:10px}
      contaria as folhas de todos os documentos juntos; e a regra que esconde .main no receituário
      simples esconderia a anamnese/termos, que ficam dentro do .main. */
   body.multi-print { page: auto !important; }
-  body.multi-print .main { display: block !important; padding: 0 !important; }
+  body.multi-print .main,
+  body.multi-print:has(#panel-receituario-simples.active) .main { display: block !important; padding: 0 !important; } /* o 2º seletor vence, por especificidade, a regra que esconde .main só no receituário simples */
   .panel.multi-quebra { break-before: page; page-break-before: always; }
 }
 .orc-print-produtos { display: none; margin-top: 1rem; }

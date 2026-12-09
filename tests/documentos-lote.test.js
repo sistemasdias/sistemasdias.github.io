@@ -27,7 +27,10 @@ test('lote: a ordem dos painéis no HTML é a ordem dos cards (senão "sai na or
 test('lote: o CSS de impressão quebra página entre documentos e neutraliza o que atrapalharia', () => {
   assert.match(html, /\.panel\.multi-quebra\s*\{\s*break-before:\s*page/);
   assert.match(html, /body\.multi-print\s*\{\s*page:\s*auto\s*!important/);
-  assert.match(html, /body\.multi-print \.main\s*\{\s*display:\s*block\s*!important/);
+  assert.match(html, /body\.multi-print \.main,/);
+  // a regra do receituário simples (body:has(#panel-receituario-simples.active) .main) é mais específica:
+  // sem este seletor igualmente específico, os termos somem do papel
+  assert.match(html, /body\.multi-print:has\(#panel-receituario-simples\.active\) \.main\s*\{\s*display:\s*block\s*!important/);
 });
 
 // ── comportamento de imprimirSelecionados ──
