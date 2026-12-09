@@ -144,6 +144,21 @@ documentos em 21/10/2026 (uma simulação por medidas de altura não bastou: o P
 com a assinatura caindo sozinha na 2ª folha). Pegadinha: `@page` com nome aplicado a um painel força uma
 folha em branco antes; o nome de página só pode ir no `body`.
 
+## Impressão de vários documentos (documentos.html)
+
+Cada card tem um checkbox; "Imprimir selecionados" chama `prepararDoc(tipo)` (a mesma rotina que `abrirDoc` usa, então o
+preenchimento é idêntico ao de abrir um por um) para cada marcado e deixa todos os painéis visíveis ao mesmo tempo, com
+`body.multi-print`; o 2º painel em diante recebe `.multi-quebra` (`break-before: page`) e um único `window.print()` imprime tudo.
+Pontos que não são óbvios:
+- **A ordem de saída é a ordem dos painéis no HTML**, que tem de ser igual à ordem dos cards (um teste confere). Painel novo:
+  coloque card e painel na mesma posição.
+- Em lote o `@page docmulti` (rubrica + "Pág. x/y") é desligado (`page:auto`): ele vai no `body` e contaria as folhas de todos
+  os documentos juntos. Por isso anamnese/odontograma/orçamento impressos em lote saem sem a rubrica no rodapé.
+- `body.multi-print .main` precisa continuar `display:block` na impressão: a regra do receituário simples esconde `.main`, e
+  anamnese, termos, autorização e orçamento ficam dentro do `.main`.
+- Teste: `tests/documentos-lote.test.js`. O encaixe físico em A4 de cada combinação não é coberto — conferir com o PDF
+  de impressão (seção "Testes automáticos") ao mexer no CSS de impressão.
+
 ## Confirmação da consulta pela paciente (WhatsApp)
 
 A Edge Function `whatsapp-webhook` (v11) entende respostas das PACIENTES à mensagem de confirmação. **Nasce desligada**

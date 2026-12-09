@@ -37,6 +37,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);min-
 .doc-card{background:var(--card);border:1.5px solid var(--borda);border-radius:12px;padding:1rem;cursor:pointer;transition:all .15s;text-align:center}
 .doc-card:hover{border-color:var(--verde);background:var(--verde-c)}
 .doc-card.active{border-color:var(--verde);background:var(--verde-c)}
+.doc-card{position:relative}
+.doc-card:has(input:checked){border-color:var(--verde);background:var(--verde-c)}
+.doc-sel{position:absolute;top:0;left:0;margin:0;padding:10px;cursor:pointer;display:block;line-height:0}
+.doc-sel input{width:20px;height:20px;cursor:pointer;accent-color:var(--verde)}
+.sel-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sel-bar-txt{flex:1;min-width:180px;font-size:12px;color:var(--ct)}
+.multi-bar{position:sticky;top:56px;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 1.5rem;background:var(--verde-c);border-bottom:1px solid var(--borda);font-size:13px;font-weight:600;color:var(--verde-e)}
 .doc-icon{font-size:28px;margin-bottom:8px}
 .doc-titulo{font-size:13px;font-weight:600;color:var(--txt)}
 .doc-sub{font-size:11px;color:var(--ct);margin-top:3px}
@@ -262,6 +269,13 @@ div.doc-local-data{text-align:right;margin-top:10px}
   /* Evitar página em branco inicial */
   body > * { page-break-before: avoid; }
   .panel.active > .card { margin-top: 0 !important; }
+  /* Impressão em lote (vários documentos marcados): cada documento começa numa folha nova.
+     O nome de página "docmulti" (rubrica + Pág. x/y) não vale aqui — ele é aplicado no body e
+     contaria as folhas de todos os documentos juntos; e a regra que esconde .main no receituário
+     simples esconderia a anamnese/termos, que ficam dentro do .main. */
+  body.multi-print { page: auto !important; }
+  body.multi-print .main { display: block !important; padding: 0 !important; }
+  .panel.multi-quebra { break-before: page; page-break-before: always; }
 }
 .orc-print-produtos { display: none; margin-top: 1rem; }
 .orc-print-footer { display: none; margin-top: 2rem; }
@@ -277,6 +291,15 @@ div.doc-local-data{text-align:right;margin-top:10px}
   <div id="hdr-pac" style="font-size:12px;opacity:.8"></div>
 </header>
 
+<!-- Barra da impressão em lote (só aparece depois de "Imprimir selecionados") -->
+<div class="multi-bar no-print" id="multi-bar" style="display:none">
+  <span id="multi-bar-txt"></span>
+  <span style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="voltarDocs()">← Voltar</button>
+    <button class="btn pri" onclick="window.print()">🖨️ Imprimir todos</button>
+  </span>
+</div>
+
 <main class="main">
   <!-- SELEÇÃO DE PACIENTE -->
   <div class="card no-print" id="sec-busca">
@@ -290,21 +313,26 @@ div.doc-local-data{text-align:right;margin-top:10px}
 
   <!-- DOCUMENTOS DISPONÍVEIS -->
   <div id="sec-docs" style="display:none">
+    <div class="sel-bar no-print" id="sel-docs-bar">
+      <span class="sel-bar-txt" id="sel-docs-txt">Dica: marque os quadradinhos dos documentos que quer imprimir juntos.</span>
+      <button class="btn" id="sel-docs-limpar" onclick="limparSelecaoDocs()" style="display:none">Limpar</button>
+      <button class="btn pri" id="sel-docs-imprimir" onclick="imprimirSelecionados()" disabled>🖨️ Imprimir selecionados</button>
+    </div>
     <div class="doc-grid">
-      <div class="doc-card" onclick="abrirDoc('anamnese')"><div class="doc-icon">📋</div><div class="doc-titulo">Ficha de Anamnese</div><div class="doc-sub">Completa</div></div>
-      <div class="doc-card" onclick="abrirDoc('termo-botox')"><div class="doc-icon">💉</div><div class="doc-titulo">Termo de Consentimento</div><div class="doc-sub">Toxina Botulínica</div></div>
-      <div class="doc-card" onclick="abrirDoc('termo-preenchimento')"><div class="doc-icon">💉</div><div class="doc-titulo">Termo de Consentimento</div><div class="doc-sub">Preenchimento Facial</div></div>
-      <div class="doc-card" onclick="abrirDoc('termo-bioestimulador')"><div class="doc-icon">💉</div><div class="doc-titulo">Termo de Consentimento</div><div class="doc-sub">Bioestimuladores</div></div>
-      <div class="doc-card" onclick="abrirDoc('autorizacao-imagem')"><div class="doc-icon">📸</div><div class="doc-titulo">Autorização de</div><div class="doc-sub">Uso de Imagem</div></div>
-      <div class="doc-card" onclick="abrirDoc('orcamento')"><div class="doc-icon">💰</div><div class="doc-titulo">Ficha de Orçamento</div><div class="doc-sub">Tratamentos</div></div>
-      <div class="doc-card" onclick="abrirDoc('planejamento')"><div class="doc-icon">📐</div><div class="doc-titulo">Planejamento</div><div class="doc-sub">Procedimentos Faciais</div></div>
-      <div class="doc-card" onclick="abrirDoc('odontograma')"><div class="doc-icon">🦷</div><div class="doc-titulo">Ficha Clínica</div><div class="doc-sub">Odontograma</div></div>
-      <div class="doc-card" onclick="abrirDoc('anamnese-odonto')"><div class="doc-icon">🦷</div><div class="doc-titulo">Ficha de Exame</div><div class="doc-sub">Anamnese Odontológica</div></div>
-      <div class="doc-card" onclick="abrirDoc('receituario')"><div class="doc-icon">💊</div><div class="doc-titulo">Receituário</div><div class="doc-sub">Médico</div></div>
-      <div class="doc-card" onclick="abrirDoc('receituario-estetico')"><div class="doc-icon">✨</div><div class="doc-titulo">Receituário</div><div class="doc-sub">Produtos Estéticos</div></div>
-      <div class="doc-card" onclick="abrirDoc('receituario-simples')"><div class="doc-icon">📝</div><div class="doc-titulo">Receituário</div><div class="doc-sub">Em Branco (Simples)</div></div>
-      <div class="doc-card" onclick="abrirDoc('orcamento-simples')"><div class="doc-icon">🧾</div><div class="doc-titulo">Orçamento</div><div class="doc-sub">Simples</div></div>
-      <div class="doc-card" onclick="abrirDoc('atestado')"><div class="doc-icon">🩺</div><div class="doc-titulo">Atestado</div><div class="doc-sub">Comparecimento / Afastamento</div></div>
+      <div class="doc-card" onclick="abrirDoc('anamnese')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="anamnese" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">📋</div><div class="doc-titulo">Ficha de Anamnese</div><div class="doc-sub">Completa</div></div>
+      <div class="doc-card" onclick="abrirDoc('termo-botox')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="termo-botox" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">💉</div><div class="doc-titulo">Termo de Consentimento</div><div class="doc-sub">Toxina Botulínica</div></div>
+      <div class="doc-card" onclick="abrirDoc('termo-preenchimento')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="termo-preenchimento" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">💉</div><div class="doc-titulo">Termo de Consentimento</div><div class="doc-sub">Preenchimento Facial</div></div>
+      <div class="doc-card" onclick="abrirDoc('termo-bioestimulador')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="termo-bioestimulador" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">💉</div><div class="doc-titulo">Termo de Consentimento</div><div class="doc-sub">Bioestimuladores</div></div>
+      <div class="doc-card" onclick="abrirDoc('autorizacao-imagem')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="autorizacao-imagem" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">📸</div><div class="doc-titulo">Autorização de</div><div class="doc-sub">Uso de Imagem</div></div>
+      <div class="doc-card" onclick="abrirDoc('orcamento')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="orcamento" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">💰</div><div class="doc-titulo">Ficha de Orçamento</div><div class="doc-sub">Tratamentos</div></div>
+      <div class="doc-card" onclick="abrirDoc('planejamento')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="planejamento" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">📐</div><div class="doc-titulo">Planejamento</div><div class="doc-sub">Procedimentos Faciais</div></div>
+      <div class="doc-card" onclick="abrirDoc('odontograma')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="odontograma" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">🦷</div><div class="doc-titulo">Ficha Clínica</div><div class="doc-sub">Odontograma</div></div>
+      <div class="doc-card" onclick="abrirDoc('anamnese-odonto')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="anamnese-odonto" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">🦷</div><div class="doc-titulo">Ficha de Exame</div><div class="doc-sub">Anamnese Odontológica</div></div>
+      <div class="doc-card" onclick="abrirDoc('receituario')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="receituario" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">💊</div><div class="doc-titulo">Receituário</div><div class="doc-sub">Médico</div></div>
+      <div class="doc-card" onclick="abrirDoc('receituario-estetico')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="receituario-estetico" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">✨</div><div class="doc-titulo">Receituário</div><div class="doc-sub">Produtos Estéticos</div></div>
+      <div class="doc-card" onclick="abrirDoc('receituario-simples')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="receituario-simples" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">📝</div><div class="doc-titulo">Receituário</div><div class="doc-sub">Em Branco (Simples)</div></div>
+      <div class="doc-card" onclick="abrirDoc('orcamento-simples')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="orcamento-simples" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">🧾</div><div class="doc-titulo">Orçamento</div><div class="doc-sub">Simples</div></div>
+      <div class="doc-card" onclick="abrirDoc('atestado')"><label class="doc-sel" onclick="event.stopPropagation()" title="Marcar para imprimir junto"><input type="checkbox" value="atestado" onchange="atualizarSelecaoDocs()" aria-label="Marcar este documento para imprimir junto"></label><div class="doc-icon">🩺</div><div class="doc-titulo">Atestado</div><div class="doc-sub">Comparecimento / Afastamento</div></div>
     </div>
 
     <!-- DOCUMENTOS SALVOS -->
@@ -1276,6 +1304,7 @@ function selPac(p){
   document.getElementById('pac-selecionada').innerHTML=`<div class="pac-info"><div><div class="pac-info-nome">${escapeHtml(p.nome)}${p.apelido?` (${escapeHtml(p.apelido)})`:''}</div><div class="pac-info-sub">${escapeHtml(p.telefone)}${p.data_nascimento?' · Nasc: '+fDt(p.data_nascimento):''}${p.cpf?' · CPF: '+escapeHtml(p.cpf):''}${p.rg?' · RG: '+escapeHtml(p.rg):''}</div></div></div>`;
   document.getElementById('hdr-pac').textContent=p.nome;
   document.getElementById('sec-docs').style.display='block';
+  limparSelecaoDocs(); // marcação de outro paciente não vale para este
   carregarDocsSalvos();
 }
 
@@ -1509,7 +1538,8 @@ async function registrarExclusaoDocumento(doc,detalhe){
 // antiga aqui em cima nunca era executada, JS sempre usa a última definição)
 
 function voltarDocs(){
-  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active','multi-quebra'));
+  sairModoLote();
   document.getElementById('sec-docs').style.display='block';
   document.getElementById('sec-busca').style.display='block';
   _modoVer=false; // reseta o "modo visualização" — senão o próximo documento aberto herda esse estado indevidamente
@@ -3041,10 +3071,69 @@ function addLinhaHistorico(){
 
 // ATUALIZAR abrirDoc para incluir novos tipos
 const _abrirDocOrig=abrirDoc;
+// Abre UM documento: esconde a lista e mostra só o painel dele.
 async function abrirDoc(tipo){
-  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active','multi-quebra'));
+  sairModoLote();
   document.getElementById('sec-docs').style.display='none';
   document.getElementById('sec-busca').style.display='none';
+  await prepararDoc(tipo);
+  window.scrollTo(0,0);
+}
+
+// ── IMPRESSÃO EM LOTE ──
+// A Dra. marca vários cards e clica em "Imprimir selecionados": cada documento é preenchido pela mesma
+// rotina de sempre (prepararDoc) e todos os painéis ficam empilhados na tela, na ordem dos cards, com
+// quebra de página entre eles (CSS @media print) — um único window.print() imprime tudo.
+function tiposSelecionados(){
+  return [...document.querySelectorAll('#sec-docs .doc-sel input:checked')].map(i=>i.value);
+}
+function atualizarSelecaoDocs(){
+  const n=tiposSelecionados().length;
+  document.getElementById('sel-docs-imprimir').disabled=n===0;
+  document.getElementById('sel-docs-imprimir').textContent=n>1?`🖨️ Imprimir selecionados (${n})`:'🖨️ Imprimir selecionados';
+  document.getElementById('sel-docs-limpar').style.display=n?'':'none';
+  document.getElementById('sel-docs-txt').textContent=n
+    ? `${n} documento${n>1?'s':''} marcado${n>1?'s':''} — saem na ordem dos cards, preenchidos com os dados da paciente.`
+    : 'Dica: marque os quadradinhos dos documentos que quer imprimir juntos.';
+}
+function limparSelecaoDocs(){
+  document.querySelectorAll('#sec-docs .doc-sel input').forEach(i=>{i.checked=false;});
+  atualizarSelecaoDocs();
+}
+function sairModoLote(){
+  document.body.classList.remove('multi-print');
+  const barra=document.getElementById('multi-bar');
+  if(barra) barra.style.display='none';
+}
+async function imprimirSelecionados(){
+  const tipos=tiposSelecionados();
+  if(!pacSelecionada){toast('Selecione a paciente primeiro','vermelho');return;}
+  if(!tipos.length){toast('Marque ao menos um documento','vermelho');return;}
+  if(tipos.length===1){await abrirDoc(tipos[0]);return;}
+  toast('Preparando '+tipos.length+' documentos...');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active','multi-quebra'));
+  document.getElementById('sec-docs').style.display='none';
+  document.getElementById('sec-busca').style.display='none';
+  document.body.classList.add('multi-print');
+  const abertos=[];
+  for(const tipo of tipos){
+    try{
+      const painel=await prepararDoc(tipo);
+      if(painel) abertos.push(painel);
+    }catch(e){
+      console.error('[lote]',tipo,e);
+      toast('Não foi possível preparar um dos documentos ('+tipo+')','vermelho');
+    }
+  }
+  abertos.forEach((p,i)=>p.classList.toggle('multi-quebra',i>0));
+  document.getElementById('multi-bar-txt').textContent=abertos.length+' documentos prontos — confira, assine se precisar e clique em Imprimir todos.';
+  document.getElementById('multi-bar').style.display='flex';
+  window.scrollTo(0,0);
+}
+
+// Preenche o painel do documento com os dados da paciente e o deixa visível (sem mexer nos outros).
+async function prepararDoc(tipo){
   if(tipo==='anamnese') abrirAnamnese();
   else if(tipo==='autorizacao-imagem') abrirAutorizacaoImagem();
   else if(tipo==='orcamento') await abrirOrcamento();
@@ -3063,7 +3152,7 @@ async function abrirDoc(tipo){
   // Garantir linha inicial nos receituários
   if(tipo==='receituario'&&!document.querySelector('#rec-medicamentos > div')) addMedicamento();
   if(tipo==='receituario-estetico'&&!document.querySelector('#rece-produtos > div')) addProdutoEstetico();
-  window.scrollTo(0,0);
+  return panel;
 }
 
 function calcDataVerificacao(){
