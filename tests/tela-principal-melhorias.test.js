@@ -159,3 +159,108 @@ test('abertura: pacientes são pedidos junto com a configuração e o resto é d
   assert.match(c, /requestIdleCallback\(_resto/);
   assert.ok(c.indexOf('renderHoje()') < c.indexOf('_resto'), 'a tela de hoje desenha primeiro');
 });
+
+// ── adiar e dispensar alertas de retorno ──
+function alvo({ pacs, valor = {} }) {
+  const gravacoes = [], auditoria = [], toasts = [];
+  const campos = { 'adiar-data': { value: '' }, 'adiar-motivo': { value: '' }, 'adiar-titulo': {}, 'modal-adiar': { style: {} } };
+  const db = { from: () => ({ update: (d) => ({ eq: async (c, id) => { gravacoes.push({ d, id }); return { error: null }; } }) }) };
+  const ctx = {
+    pacs, db, HOJE_STR: '2026-12-09', J: JSON.stringify,
+    _dataLocalISO: d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0],
+    document: { getElementById: (id) => campos[id] },
+    logAuditoria: async (a, d) => auditoria.push([a, d]), toast: (m, t) => toasts.push([m, t]),
+    stats() {}, renderAlertas() {}, renderPainelFaltas() {}, fDt: (d) => d,
+    MOTIVOS_DISPENSA: ['Paciente não quer mais', 'Outro'], _adiarAlvo: null, _valoresProc: valor,
+  };
+  const m = montarDeCodigo(codigo, ['normProc', 'calcularValoresProc', 'valorMedioProc', 'retornoAdiadoAte', 'gravarRetornoExtra',
+    'adiarAlerta', 'dispensarAlerta', 'voltarAlertaAdiado', 'abrirAdiarAlerta', 'fecharAdiarAlerta', 'contarMotivosDispensa'], ctx);
+  return { ...m, campos, gravacoes, auditoria, toasts };
+}
+
+test('adiar: o alerta some até a data e volta sozinho quando ela chega', () => {
+  const p = { id: 'p1', nome: 'Ana', retornos_status: { 'p1_Botox__ate': '2026-12-20' } };
+  const t = alvo({ pacs: [p] });
+  assert.strictEqual(t.retornoAdiadoAte(p, 'Botox'), '2026-12-20');
+  p.retornos_status['p1_Botox__ate'] = '2026-12-09'; // hoje: já volta
+  assert.strictEqual(t.retornoAdiadoAte(p, 'Botox'), null);
+  assert.strictEqual(t.retornoAdiadoAte({ id: 'p2', retornos_status: null }, 'Botox'), null);
+});
+
+test('adiar: 30 dias grava a data certa sem mexer em outras chaves e registra auditoria', async () => {
+  const p = { id: 'p1', nome: 'Ana', retornos_status: { 'p1_Fios': 'aguardando', __reativacao: '2026-01-01' } };
+  const t = alvo({ pacs: [p] });
+  t.abrirAdiarAlerta('p1', 'Botox');
+  await t.adiarAlerta(30);
+  assert.strictEqual(t.gravacoes.length, 1);
+  const rs = t.gravacoes[0].d.retornos_status;
+  assert.match(rs['p1_Botox__ate'], /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(rs['p1_Botox__ate'] > '2026-12-09');
+  assert.strictEqual(rs['p1_Fios'], 'aguardando');
+  assert.strictEqual(rs.__reativacao, '2026-01-01');
+  assert.strictEqual(t.auditoria[0][0], 'Retorno adiado');
+});
+
+test('adiar: data escolhida tem de ser futura', async () => {
+  const p = { id: 'p1', nome: 'Ana', retornos_status: {} };
+  const t = alvo({ pacs: [p] });
+  t.abrirAdiarAlerta('p1', 'Botox');
+  t.campos['adiar-data'].value = '2026-12-09';
+  await t.adiarAlerta(0);
+  t.campos['adiar-data'].value = '';
+  await t.adiarAlerta(0);
+  assert.strictEqual(t.gravacoes.length, 0);
+  t.campos['adiar-data'].value = '2027-01-15';
+  await t.adiarAlerta(0);
+  assert.strictEqual(t.gravacoes[0].d.retornos_status['p1_Botox__ate'], '2027-01-15');
+});
+
+test('dispensar: exige motivo, arquiva e guarda motivo e data; limpa um adiamento antigo', async () => {
+  const p = { id: 'p1', nome: 'Ana', retornos_status: { 'p1_Botox__ate': '2026-12-20' } };
+  const t = alvo({ pacs: [p] });
+  t.abrirAdiarAlerta('p1', 'Botox');
+  await t.dispensarAlerta();
+  assert.strictEqual(t.gravacoes.length, 0, 'sem motivo não grava');
+  t.campos['adiar-motivo'].value = 'Paciente não quer mais';
+  await t.dispensarAlerta();
+  const rs = t.gravacoes[0].d.retornos_status;
+  assert.strictEqual(rs['p1_Botox'], 'arquivado');
+  assert.strictEqual(rs['p1_Botox__motivo'], 'Paciente não quer mais');
+  assert.strictEqual(rs['p1_Botox__motivo_em'], '2026-12-09');
+  assert.ok(!('p1_Botox__ate' in rs));
+});
+
+test('adiar: "voltar agora" só tira o adiamento', async () => {
+  const p = { id: 'p1', nome: 'Ana', retornos_status: { 'p1_Botox__ate': '2026-12-20', 'p1_Botox__adiado_em': '2026-12-01' } };
+  const t = alvo({ pacs: [p] });
+  await t.voltarAlertaAdiado('p1', 'Botox');
+  assert.deepStrictEqual(t.gravacoes[0].d.retornos_status, { 'p1_Botox__adiado_em': '2026-12-01' });
+});
+
+test('prioridade: valor médio por procedimento junta variações do nome', () => {
+  const t = alvo({ pacs: [] });
+  assert.strictEqual(t.normProc('Botox (toxina botulínica)'), 'botox');
+  assert.strictEqual(t.normProc(' BOTOX '), 'botox');
+  assert.strictEqual(t.normProc('Preenchimento labial'), 'preenchimento');
+  const v = t.calcularValoresProc([
+    { procedimento: 'Botox (toxina)', valor: 1000 }, { procedimento: 'botox ', valor: 1400 },
+    { procedimento: 'Profilaxia', valor: 300 }, { procedimento: 'Botox', valor: 0 }, { procedimento: null, valor: 50 },
+  ]);
+  assert.deepStrictEqual(v, { botox: 1200, profilaxia: 300 });
+});
+
+test('motivos de dispensa: conta só os dos últimos 12 meses', () => {
+  const t = alvo({ pacs: [] });
+  const ps = [
+    { retornos_status: { 'a_Botox__motivo': 'Mudou de cidade', 'a_Botox__motivo_em': '2026-10-01' } },
+    { retornos_status: { 'b_Botox__motivo': 'Mudou de cidade', 'b_Botox__motivo_em': '2026-11-01', 'b_Fios__motivo': 'Outro', 'b_Fios__motivo_em': '2024-01-01' } },
+    { retornos_status: null },
+  ];
+  assert.deepStrictEqual(t.contarMotivosDispensa(ps, '2026-12-09'), { 'Mudou de cidade': 2 });
+});
+
+test('alertas: o botão do cartão abre o painel de adiar/dispensar e existe o filtro "Adiados"', () => {
+  assert.match(codigo, /onclick='abrirAdiarAlerta\(\$\{J\(p\.id\)\},\$\{J\(nomeTrat\)\}\)'/);
+  assert.match(html, /setFiltro\('adiado',this\)/);
+  assert.match(html, /id="modal-adiar"/);
+});

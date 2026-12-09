@@ -59,6 +59,14 @@ setTimeout(async () => {
     saida.gruposAlertas = document.querySelectorAll('#l-alertas details.alerta-grupo').length;
     renderPainelFaltas();
     saida.painel = document.getElementById('painel-faltas').innerText.replace(/\\s+/g,' ').slice(0,260);
+    // adiar o alerta do Paciente 0 por 7 dias: some da lista e aparece em "Adiados"
+    const antes = document.querySelectorAll('#l-alertas .ai').length;
+    abrirAdiarAlerta('p0','Botox'); await adiarAlerta(7);
+    saida.alertasAntesDepois = antes + ' -> ' + document.querySelectorAll('#l-alertas .ai').length;
+    setFiltro('adiado', document.querySelector('.filtro-btn:last-of-type') || document.querySelector('.filtro-btn'));
+    saida.adiados = document.getElementById('l-alertas').innerText.replace(/\s+/g,' ').slice(0,120);
+    abrirAdiarAlerta('p1','Botox'); document.getElementById('adiar-motivo').value = 'Mudou de cidade'; await dispensarAlerta();
+    try{ renderPainelFaltas(); }catch(e){ saida.erroPainel = String(e.stack||e).slice(0,300); } saida.dbg = document.getElementById('painel-faltas').innerText.replace(/s+/g,' ').slice(-260); saida.rs = JSON.stringify(pacs.find(x=>x.id==='p1').retornos_status); saida.motivos = (document.getElementById('painel-faltas').innerText.match(/dispensados por motivo[^]*?Mudou de cidade\s*\d+/)||[''])[0].replace(/\s+/g,' ');
     saida.pagamento = document.getElementById('sec-atend-pendentes')?.innerText.replace(/\\s+/g,' ').slice(0,120);
   } catch (e) { saida.erro = String(e && e.stack || e); saida.corpo = document.body.innerText.replace(/s+/g,' ').slice(0,300); saida.url = location.href; }
   const pre = document.createElement('pre'); pre.id = 'saida-teste'; pre.textContent = JSON.stringify(saida); document.body.appendChild(pre);
@@ -86,6 +94,6 @@ const srv = http.createServer((q, r) => {
   const s = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
   console.log(s);
   if (erros.length) console.log('Erros no console:', erros);
-  const ok = !s.erro && s.itensModal > 10 && s.selecionadasAntigas > 0 && s.gruposAlertas >= 2 && /taxa de falta/.test(s.painel) && !erros.length;
+  const ok = !s.erro && s.itensModal > 10 && s.selecionadasAntigas > 0 && s.gruposAlertas >= 2 && /Paciente 0/.test(s.adiados) && /Mudou de cidade1/.test(s.dbg) && /taxa de falta/.test(s.painel) && !erros.length;
   console.log(ok ? '✔ tela principal OK' : '✘ algo falhou'); process.exit(ok ? 0 : 1);
 });

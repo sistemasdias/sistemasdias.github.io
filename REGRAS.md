@@ -67,6 +67,13 @@ de onboarding de clínica nova.
   estado anterior para o botão "Desfazer o último lote" (vale só até recarregar a página). Só mexe em consulta passada com status
   agendado, pendente ou confirmado.
 - **Alertas de retorno:** agrupados em Atrasados, Esta semana (até 7 dias) e Próximos (este último começa recolhido), 25 por vez.
+- **Adiar / dispensar alerta** (botão "⏸ Adiar" no cartão): adiar 7/30/90 dias ou até uma data; o alerta sai da lista e volta sozinho
+  na data (filtro "⏸ Adiados" mostra os adiados, com "Voltar agora"). Dispensar exige um motivo da lista e guarda motivo e data.
+  Tudo fica em `pacientes.retornos_status` com chaves `<id>_<tratamento>__ate`, `__adiado_em`, `__motivo`, `__motivo_em`
+  (o campo é JSON livre: não precisa mexer no banco). Outras telas só olham a chave sem sufixo, então as extras não atrapalham.
+  Nunca itere `retornos_status` assumindo que toda chave é um status. O contador "Alertas" do topo não conta adiados nem arquivados.
+- **Ordem dos alertas:** dentro de cada grupo, maior valor médio do procedimento primeiro (média de `plano_itens.valor`, agrupando
+  pelo primeiro nome: "Botox", "botox " e "Botox (toxina…)" valem o mesmo), depois o mais atrasado.
 - **Painel "Faltas e retornos por procedimento"** (aba Relatório): taxa de falta por período, por procedimento e por dia da semana,
   pacientes com 2+ faltas e retornos vencidos por procedimento. Só conta consultas fechadas (compareceu/faltou); cancelada não entra.
 - **`plano_itens` não tem chave estrangeira para `pacientes`:** nunca use `pacientes(...)` embutido nessa consulta (dá erro 400).

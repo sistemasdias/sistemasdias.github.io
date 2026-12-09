@@ -397,6 +397,7 @@ textarea{resize:vertical;min-height:70px}
       <button class="filtro-btn" onclick="setFiltro('instagram',this)">📷 Com Instagram</button>
       <button class="filtro-btn" aria-label="Enviar WhatsApp" onclick="setFiltro('aguardando',this)">💬 Aguardando</button>
       <button class="filtro-btn" onclick="setFiltro('atrasado',this)">⚠️ Atrasados</button>
+      <button class="filtro-btn" onclick="setFiltro('adiado',this)">⏸ Adiados</button>
       <button class="filtro-btn" id="btn-campanha" onclick="abrirCampanha()" style="background:var(--verde);color:white;border-color:var(--verde);margin-left:auto">📣 Campanhas</button>
       <a class="filtro-btn" href="divulgacao.html" title="Enviar vídeo, imagem, texto ou link para uma lista de pacientes, com limite por dia" style="background:var(--verde-e);color:white;border-color:var(--verde-e);text-decoration:none">🎬 Divulgação</a>
       <select id="alerta-periodo" onchange="renderAlertas()" style="padding:6px 10px;font-size:12px;border:1.5px solid var(--borda);border-radius:20px;background:var(--card)">
@@ -1618,7 +1619,7 @@ async function carregar(){
   // Primeiro o que aparece na tela inicial; o resto (lista completa, relatório, aniversários...) logo depois,
   // sem travar o primeiro desenho da página.
   stats();renderHoje();renderAlertas();
-  const _resto=()=>{renderPac();renderRel();try{renderPainelFaltas();}catch(e){}initSelectAnivMes();renderAniversariantesMes();renderRetornosVencidos();renderInativas();};
+  const _resto=()=>{carregarValoresProc();renderPac();renderRel();try{renderPainelFaltas();}catch(e){}initSelectAnivMes();renderAniversariantesMes();renderRetornosVencidos();renderInativas();};
   if('requestIdleCallback' in window) requestIdleCallback(_resto,{timeout:1200}); else setTimeout(_resto,0);
 }
 
@@ -1636,7 +1637,7 @@ async function carregarAgenda(){
 function stats(){
   document.getElementById('st-total').textContent=pacs.length;
   document.getElementById('st-aniv').textContent=pacs.filter(p=>anivHoje(p.data_nascimento)).length;
-  const al=pacs.filter(p=>(p.tratamentos_adicionais||[]).some(t=>{const d=dias(t.dataRetorno);return d!==null&&d<=15;})).length;
+  const al=pacs.filter(p=>(p.tratamentos_adicionais||[]).some(t=>{const d=dias(t.dataRetorno);return d!==null&&d<=15&&getStatusRetorno(p,t.nome)!=='arquivado'&&!retornoAdiadoAte(p,t.nome);})).length;
   document.getElementById('st-alertas').textContent=al;
   const le=pacs.reduce((a,p)=>a+(p.lembretes||[]).filter(l=>{const d=dias(l.data);return d!==null&&d<=15;}).length,0);
   document.getElementById('st-lembr').textContent=le;
@@ -1865,6 +1866,8 @@ function renderPainelFaltas(){
     <div style="font-size:12px;font-weight:700;margin:12px 0 6px">Por dia da semana</div>${barra(r.porDia)}
     ${r.reincidentes.length?`<div style="font-size:12px;font-weight:700;margin:12px 0 6px">Pacientes com 2 ou mais faltas</div>${r.reincidentes.slice(0,8).map(x=>`<div style="font-size:12.5px;margin-bottom:4px">${x.id?`<a href="paciente.html?id=${x.id}">${escapeHtml(x.nome||'')}</a>`:escapeHtml(x.nome||'')} · ${x.faltas} faltas</div>`).join('')}`:''}`
     :'<div style="font-size:12.5px;color:var(--ct)">Nenhuma consulta fechada neste período. Feche as pendentes na tela inicial para ver os números.</div>';
+  const mot=Object.entries(contarMotivosDispensa(pacs,HOJE_STR)).sort((a,b)=>b[1]-a[1]);
+  el.innerHTML+=mot.length?`<div style="font-size:12px;font-weight:700;margin:12px 0 6px">Retornos dispensados por motivo (12 meses)</div>${mot.map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${escapeHtml(k)}</span><b>${v}</b></div>`).join('')}`:'';
   el.innerHTML+=`<div style="font-size:12px;font-weight:700;margin:12px 0 6px">Retornos vencidos por procedimento</div>${ret.length?ret.map(([k,v])=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${escapeHtml(k)}</span><b>${v}</b></div>`).join(''):'<div style="font-size:12px;color:var(--ct)">Nenhum retorno vencido. 🎉</div>'}`;
 }
 
@@ -2068,6 +2071,8 @@ async function renderAlertasFinHoje(){
 }
 
 // STATUS DE RETORNO
+// Adiar um alerta guarda a data em retornos_status["<id>_<tratamento>__ate"]; quando a data chega o alerta volta sozinho.
+function retornoAdiadoAte(p,nomeTrat){ const v=(p.retornos_status||{})[`${p.id}_${nomeTrat}__ate`]; return v&&v>HOJE_STR?v:null; }
 function getStatusRetorno(p, nomeTrat) {
   const chave = `${p.id}_${nomeTrat}`;
   const status = (p.retornos_status||{})[chave];
@@ -2097,6 +2102,68 @@ async function setStatusRetorno(pacId, nomeTrat, status) {
 
 
 // ── ARQUIVAR ALERTA ──
+// ── Adiar / dispensar alerta de retorno ──
+const MOTIVOS_DISPENSA=['Paciente não quer mais','Mudou de cidade','Já retornou em outro lugar','Já retornou (não foi registrado)','Sem contato / número errado','Outro'];
+let _adiarAlvo=null, _valoresProc=null;
+function normProc(n){ return String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().split(/[\s(]+/)[0]||''; }
+// valor médio cobrado por procedimento (primeira palavra do nome: "Botox", "Botox (toxina...)" e "botox " contam juntos)
+function calcularValoresProc(itens){
+  const acc={}; (itens||[]).forEach(i=>{ const k=normProc(i.procedimento), v=Number(i.valor); if(k&&v>0){ (acc[k]=acc[k]||{s:0,n:0}); acc[k].s+=v; acc[k].n++; } });
+  const out={}; Object.entries(acc).forEach(([k,a])=>{ out[k]=a.s/a.n; }); return out;
+}
+function valorMedioProc(nome){ return (_valoresProc&&_valoresProc[normProc(nome)])||0; }
+async function carregarValoresProc(){
+  const{data,error}=await db.from('plano_itens').select('procedimento,valor').gt('valor',0).limit(1000);
+  if(error){ console.warn('[valores-proc]',error); return; }
+  _valoresProc=calcularValoresProc(data); try{renderAlertas();}catch(e){}
+}
+function abrirAdiarAlerta(pacId,nome){
+  const p=pacs.find(x=>x.id===pacId); if(!p) return;
+  _adiarAlvo={pacId,nome};
+  document.getElementById('adiar-titulo').textContent=`${p.nome} · ${nome}`;
+  document.getElementById('adiar-motivo').innerHTML='<option value="">Escolha o motivo…</option>'+MOTIVOS_DISPENSA.map(m=>`<option>${m}</option>`).join('');
+  document.getElementById('adiar-data').value=''; document.getElementById('adiar-data').min=_dataLocalISO(new Date(Date.now()+86400000));
+  document.getElementById('modal-adiar').style.display='flex';
+}
+function fecharAdiarAlerta(){ document.getElementById('modal-adiar').style.display='none'; _adiarAlvo=null; }
+async function gravarRetornoExtra(pacId,mudancas,apagar){
+  const p=pacs.find(x=>x.id===pacId); if(!p) return false;
+  const rs={...(p.retornos_status||{}),...mudancas}; (apagar||[]).forEach(k=>delete rs[k]);
+  const{error}=await db.from('pacientes').update({retornos_status:rs}).eq('id',pacId);
+  if(error){ toast('Não consegui salvar — tente de novo','vermelho'); return false; }
+  p.retornos_status=rs; return true;
+}
+async function adiarAlerta(diasAdiar){
+  if(!_adiarAlvo) return;
+  const{pacId,nome}=_adiarAlvo; const p=pacs.find(x=>x.id===pacId);
+  let ate;
+  if(diasAdiar){ const d=new Date(); d.setDate(d.getDate()+diasAdiar); ate=_dataLocalISO(d); }
+  else { ate=document.getElementById('adiar-data').value; if(!ate||ate<=HOJE_STR){ toast('Escolha uma data futura','vermelho'); return; } }
+  const chave=`${pacId}_${nome}`;
+  if(!await gravarRetornoExtra(pacId,{[chave+'__ate']:ate,[chave+'__adiado_em']:HOJE_STR})) return;
+  await logAuditoria('Retorno adiado',`${p?.nome||pacId} · ${nome} até ${ate}`,pacId);
+  fecharAdiarAlerta(); stats(); renderAlertas(); toast(`Alerta adiado até ${fDt(ate)} ⏸`,'verde');
+}
+async function dispensarAlerta(){
+  if(!_adiarAlvo) return;
+  const motivo=document.getElementById('adiar-motivo').value;
+  if(!motivo){ toast('Escolha o motivo para dispensar','vermelho'); return; }
+  const{pacId,nome}=_adiarAlvo; const p=pacs.find(x=>x.id===pacId); const chave=`${pacId}_${nome}`;
+  if(!await gravarRetornoExtra(pacId,{[chave]:'arquivado',[chave+'__motivo']:motivo,[chave+'__motivo_em']:HOJE_STR},[chave+'__ate'])) return;
+  await logAuditoria('Retorno dispensado',`${p?.nome||pacId} · ${nome} — ${motivo}`,pacId);
+  fecharAdiarAlerta(); stats(); renderAlertas(); try{renderPainelFaltas();}catch(e){} toast('Alerta dispensado ✓','verde');
+}
+async function voltarAlertaAdiado(pacId,nome){
+  const chave=`${pacId}_${nome}`;
+  if(!await gravarRetornoExtra(pacId,{},[chave+'__ate'])) return;
+  stats(); renderAlertas(); toast('Alerta de volta à lista ✓','verde');
+}
+// quantos retornos foram dispensados em cada motivo (últimos 12 meses)
+function contarMotivosDispensa(lista,hojeISO){
+  const lim=new Date(hojeISO+'T12:00:00'); lim.setDate(lim.getDate()-365); const limISO=lim.toISOString().split('T')[0];
+  const m={}; (lista||[]).forEach(p=>{ const rs=p.retornos_status||{}; Object.keys(rs).forEach(k=>{ if(k.endsWith('__motivo')&&(rs[k.replace('__motivo','__motivo_em')]||'9999')>=limISO) m[rs[k]]=(m[rs[k]]||0)+1; }); });
+  return m;
+}
 async function arquivarAlerta(pacId, nomeTrat){
   if(!confirm('Arquivar este alerta? O paciente não aparecerá mais nos alertas de retorno.')) return;
   const p = pacs.find(x=>x.id===pacId);
@@ -2125,10 +2192,13 @@ function cardAlerta(p, d, nomeTrat) {
        <button class="btn" aria-label="Desfazer" style="padding:7px 11px;font-size:12px;color:var(--vermelho)" onclick='setStatusRetorno(${J(p.id)},${J(nomeTrat)},"pendente")'>↩ Reabrir</button>
        <a href="paciente.html?id=${p.id}" class="btn" aria-label="Abrir ficha do paciente" style="padding:7px 11px;font-size:12px;background:var(--verde-c);color:var(--verde-e);border-color:var(--verde);font-weight:600">👤 Ficha</a>`
     : `<button class="btn wpp" aria-label="Lembrete de retorno" onclick='abrRet(${J(p)},${J(nomeTrat)})'>🔔 WhatsApp</button>
-       <button class="btn" aria-label="Arquivar" style="padding:7px 11px;font-size:12px;color:var(--ct);opacity:.7" onclick='arquivarAlerta(${J(p.id)},${J(nomeTrat)})' title="Arquivar">📁</button>
+       <button class="btn" aria-label="Adiar ou dispensar alerta" style="padding:7px 11px;font-size:12px;color:var(--ct);opacity:.7" onclick='abrirAdiarAlerta(${J(p.id)},${J(nomeTrat)})' title="Adiar ou dispensar">⏸ Adiar</button>
        <a href="paciente.html?id=${p.id}" class="btn" aria-label="Abrir ficha do paciente" style="padding:7px 11px;font-size:12px;background:var(--verde-c);color:var(--verde-e);border-color:var(--verde);font-weight:600">👤 Ficha</a>`;
+  const adiado=p._ate?`<span class="ab" style="background:var(--azul-c);color:var(--azul)">⏸ até ${fDt(p._ate)}</span><button class="btn" style="padding:7px 11px;font-size:12px" onclick='voltarAlertaAdiado(${J(p.id)},${J(nomeTrat)})'>↩ Voltar agora</button>`:'';
+  const valorTxt=p._valor>0?` · ~R$ ${Math.round(p._valor).toLocaleString('pt-BR')}`:'';
+  if(p._ate) return `<div class="ai ${cls}"><div><div class="an">${escapeHtml(p.nome)}</div><div class="ad">${nomeTrat} · ${escapeHtml(p.telefone)}</div></div><div class="aa">${adiado}</div></div>`;
   return `<div class="ai ${cls}">
-    <div><div class="an">${escapeHtml(p.nome)}</div><div class="ad">${nomeTrat} · ${escapeHtml(p.telefone)} · Retorno: ${fDt(p.tratamentos_adicionais?.find(t=>t.nome===nomeTrat)?.dataRetorno)}</div></div>
+    <div><div class="an">${escapeHtml(p.nome)}</div><div class="ad">${nomeTrat} · ${escapeHtml(p.telefone)} · Retorno: ${fDt(p.tratamentos_adicionais?.find(t=>t.nome===nomeTrat)?.dataRetorno)}${valorTxt}</div></div>
     <div class="aa">${statusBadge}${botoes}</div>
   </div>`;
 }
@@ -2149,11 +2219,14 @@ function renderAlertas(){
     const periodoAlert=parseInt(document.getElementById('alerta-periodo')?.value||30);
     if(d!==null&&d<=periodoAlert){
       const status=getStatusRetorno(p,t.nome);
-      if(status!=='arquivado') todos.push({...p,_t:t,_d:d,_status:status});
+      const ate=retornoAdiadoAte(p,t.nome);
+      if(status!=='arquivado'&&(filtroAtivo==='adiado'?!!ate:!ate)) todos.push({...p,_t:t,_d:d,_status:status,_ate:ate,_valor:valorMedioProc(t.nome)});
     }
   }));
-  todos.sort((a,b)=>a._d-b._d);
+  // dentro do mesmo grupo de urgência, o procedimento de maior valor vem primeiro; empate: o mais atrasado
+  todos.sort((a,b)=>(b._valor-a._valor)||(a._d-b._d));
   let filtrados=todos;
+  if(filtroAtivo==='adiado'){ filtrados=todos.slice().sort((a,b)=>String(a._ate).localeCompare(String(b._ate))); el.innerHTML=filtrados.length?filtrados.map(p=>cardAlerta(p,p._d,p._t.nome)).join(''):'<div class="empty"><div class="empty-icon">⏸</div><p>Nenhum alerta adiado.</p></div>'; return; }
   if(filtroAtivo==='pendente') filtrados=todos.filter(p=>p._status==='pendente'&&p._d>=0);
   if(filtroAtivo==='instagram') filtrados=todos.filter(p=>p.instagram);
   else if(filtroAtivo==='aguardando') filtrados=todos.filter(p=>p._status==='aguardando');
@@ -6698,6 +6771,20 @@ document.addEventListener('DOMContentLoaded', ()=>{
     <input type="number" id="nb-valor" min="0" step="0.01" placeholder="0,00" style="width:100%;margin-bottom:.5rem"/>
     <div style="font-size:11.5px;color:var(--ct);margin-bottom:1rem">A diferença é lançada sozinha como ajuste de cartão (despesa se caiu menos, receita se caiu mais).</div>
     <div style="display:flex;gap:8px"><button class="btn pri" style="flex:1" onclick="salvarNaoBateu()">Confirmar</button><button class="btn" onclick="document.getElementById('modal-nao-bateu').style.display='none'">Cancelar</button></div>
+  </div>
+</div>
+<div id="modal-adiar" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3500;align-items:center;justify-content:center;padding:1rem">
+  <div style="background:var(--card);border-radius:16px;padding:1.25rem;width:100%;max-width:380px">
+    <div style="font-size:15px;font-weight:700">⏸ Adiar ou dispensar retorno</div>
+    <div id="adiar-titulo" style="font-size:12.5px;color:var(--ct);margin:2px 0 .75rem"></div>
+    <div style="font-size:12px;font-weight:700;margin-bottom:6px">Lembrar de novo daqui a…</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <button class="btn" onclick="adiarAlerta(7)">7 dias</button><button class="btn" onclick="adiarAlerta(30)">30 dias</button><button class="btn" onclick="adiarAlerta(90)">90 dias</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:14px"><input type="date" id="adiar-data" style="flex:1"/><button class="btn" onclick="adiarAlerta(0)">Adiar até a data</button></div>
+    <div style="font-size:12px;font-weight:700;margin-bottom:6px">Ou dispensar de vez (não volta)</div>
+    <select id="adiar-motivo" style="width:100%;margin-bottom:8px"></select>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1;color:var(--vermelho);border-color:var(--vermelho)" onclick="dispensarAlerta()">Dispensar</button><button class="btn" style="flex:1" onclick="fecharAdiarAlerta()">Cancelar</button></div>
   </div>
 </div>
 <div id="modal-ag-aberta" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3500;align-items:center;justify-content:center;padding:1rem">
