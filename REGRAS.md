@@ -66,7 +66,11 @@ de onboarding de clínica nova.
   três botões em lote (compareceram / faltaram / canceladas). Grava em blocos de 50, registra **uma** linha na auditoria e guarda o
   estado anterior para o botão "Desfazer o último lote" (vale só até recarregar a página). Só mexe em consulta passada com status
   agendado, pendente ou confirmado.
-- **Alertas de retorno:** agrupados em Atrasados, Esta semana (até 7 dias) e Próximos (este último começa recolhido), 25 por vez.
+- **Alertas de retorno:** agrupados em Atrasados (até 180 dias), Esta semana (até 7 dias), Próximos e "Muito atrasados (mais de 6 meses)"
+  (os dois últimos começam recolhidos; o de muito atrasados fica por último, porque retorno de anos atrás raramente volta), 25 por vez.
+- **Procedimento obrigatório ao criar consulta** (`salvarConsulta`): sem ele o painel de faltas e os relatórios ficam cegos. Editar consulta
+  antiga continua livre; "Outro" é a saída quando não há procedimento. Páginas que criam consulta por outro caminho (agenda-online,
+  agenda-add, pedidos online) não passam por essa regra.
 - **Adiar / dispensar alerta** (botão "⏸ Adiar" no cartão): adiar 7/30/90 dias ou até uma data; o alerta sai da lista e volta sozinho
   na data (filtro "⏸ Adiados" mostra os adiados, com "Voltar agora"). Dispensar exige um motivo da lista e guarda motivo e data.
   Tudo fica em `pacientes.retornos_status` com chaves `<id>_<tratamento>__ate`, `__adiado_em`, `__motivo`, `__motivo_em`

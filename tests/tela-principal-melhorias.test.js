@@ -25,17 +25,17 @@ test('alertas: filtro "Com Instagram" não usa mais a variável inexistente "lis
 
 // ── alertas agrupados ──
 function gruposAlerta() {
-  const ini = codigo.indexOf('const GRUPOS_ALERTA=');
+  const ini = codigo.indexOf('const DIAS_MUITO_ATRASADO');
   const fim = codigo.indexOf('];', ini) + 2;
   return new Function(codigo.slice(ini, fim) + '\nreturn GRUPOS_ALERTA;')();
 }
 test('alertas: cada alerta cai em exatamente um grupo, atrasados primeiro', () => {
   const g = gruposAlerta();
-  assert.deepStrictEqual(g.map(x => x.id), ['atrasado', 'semana', 'proximos']);
-  for (const d of [-40, -1, 0, 1, 7, 8, 15, 30]) {
+  assert.deepStrictEqual(g.map(x => x.id), ['atrasado', 'semana', 'proximos', 'antigos']);
+  for (const d of [-1900, -181, -180, -40, -1, 0, 1, 7, 8, 15, 30]) {
     const quais = g.filter(x => x.pega({ _d: d })).map(x => x.id);
     assert.strictEqual(quais.length, 1, 'dia ' + d);
-    assert.strictEqual(quais[0], d < 0 ? 'atrasado' : d <= 7 ? 'semana' : 'proximos');
+    assert.strictEqual(quais[0], d < -180 ? 'antigos' : d < 0 ? 'atrasado' : d <= 7 ? 'semana' : 'proximos');
   }
 });
 
@@ -285,4 +285,27 @@ test('celular: a página declara viewport e nenhum modal novo passa de 100% da l
     assert.match(m, /width:100%;max-width:\d+px/, id);
     assert.match(m, /padding:1rem/, id);
   });
+});
+
+test('alertas: retornos com mais de 6 meses de atraso vão para um grupo recolhido, depois dos recuperáveis', () => {
+  const m = montarDeCodigo(codigo, ['htmlAlertasAgrupados'], {
+    cardAlerta: (p) => `<i>${p.n}</i>`, _alertasMax: {}, ALERTAS_POR_GRUPO: 25, _alertaGrupoAberto: {}, GRUPOS_ALERTA: gruposAlerta(),
+  });
+  const mk = (n, _d) => ({ n, _d, _t: { nome: 'x' } });
+  const out = m.htmlAlertasAgrupados([mk('implante2021', -1909), mk('botox', -10), mk('semana', 2)]);
+  assert.ok(out.indexOf('<i>botox</i>') < out.indexOf('<i>semana</i>'));
+  assert.ok(out.indexOf('<i>semana</i>') < out.indexOf('<i>implante2021</i>'), 'o muito antigo vem por último');
+  const antigos = out.slice(out.indexOf('Muito atrasados'));
+  assert.ok(out.slice(0, out.indexOf('Muito atrasados')).lastIndexOf('<details') > -1);
+  const tag = out.slice(out.lastIndexOf('<details'), out.indexOf('>', out.lastIndexOf('<details')) + 1);
+  assert.ok(!/class="alerta-grupo"\s+open\b/.test(tag), 'o grupo de muito atrasados começa recolhido: ' + tag);
+  assert.ok(/class="alerta-grupo"\s+open\b/.test(out.slice(out.indexOf('<details'), out.indexOf('>', out.indexOf('<details')) + 1)), 'o primeiro grupo começa aberto');
+  assert.ok(antigos.includes('Muito atrasados (mais de 6 meses) · 1'));
+});
+
+test('agenda: procedimento é obrigatório ao criar consulta nova (e só ao criar)', () => {
+  const f = codigo.slice(codigo.indexOf('async function salvarConsulta()'), codigo.indexOf('// Verificar conflito de horário'));
+  assert.ok(f.includes("if(!aid && !document.getElementById('ag-proc').value){ toast("));
+  assert.match(html, /<label>Procedimento \*<\/label>\s*<select id="ag-proc">/);
+  assert.ok(html.includes('<option>Outro</option>'), 'precisa existir "Outro" como saída');
 });

@@ -918,7 +918,7 @@ input[type=checkbox],input[type=radio]{width:auto;padding:0;border:0;box-shadow:
         <input type="text" id="ag-tel" oninput="buscarPacPorTel()" placeholder="(17) 99101-6897"/>
         <div id="ag-tel-sug" style="position:absolute;top:100%;left:0;right:0;z-index:100"></div>
       </div>
-      <div class="fgr"><label>Procedimento</label>
+      <div class="fgr"><label>Procedimento *</label>
         <select id="ag-proc">
           <option value="">Selecione...</option>
           <option>Botox (toxina botulínica)</option><option>Preenchimento labial</option>
@@ -2244,10 +2244,13 @@ function renderAlertas(){
 
 // Alertas agrupados por urgência: o que está atrasado aparece primeiro e as listas longas ficam recolhidas.
 const ALERTAS_POR_GRUPO=25; let _alertasMax={};
+const DIAS_MUITO_ATRASADO=180;
 const GRUPOS_ALERTA=[
-  {id:'atrasado',titulo:'🔴 Atrasados',cor:'var(--vermelho)',aberto:true, pega:p=>p._d<0},
+  {id:'atrasado',titulo:'🔴 Atrasados',cor:'var(--vermelho)',aberto:true, pega:p=>p._d<0&&p._d>=-DIAS_MUITO_ATRASADO},
   {id:'semana',  titulo:'🟠 Esta semana (até 7 dias)',cor:'#c2570c',aberto:true, pega:p=>p._d>=0&&p._d<=7},
   {id:'proximos',titulo:'🟡 Próximos',cor:'#9a7b00',aberto:false, pega:p=>p._d>7},
+  // retornos vencidos há mais de 6 meses: raramente voltam; ficam por último e recolhidos para não esconder o que é recuperável
+  {id:'antigos',titulo:'⚪ Muito atrasados (mais de 6 meses)',cor:'var(--ct)',aberto:false, pega:p=>p._d<-DIAS_MUITO_ATRASADO},
 ];
 function htmlAlertasAgrupados(lista){
   return GRUPOS_ALERTA.map(g=>{
@@ -4632,6 +4635,9 @@ async function salvarConsulta(){
   const nome=document.getElementById('ag-nome').value.trim();const data=document.getElementById('ag-data').value;const hora = document.getElementById('ag-hora').value || '09:00';const tel=document.getElementById('ag-tel').value.trim();
   if(!nome||!data||!hora){toast('Preencha nome, data e horário!','vermelho');return;}
   const aid=document.getElementById('ag-id').value;
+  // Sem o procedimento, o painel de faltas e os relatórios não sabem do que se trata (83% das consultas antigas estavam assim).
+  // Só exige ao CRIAR; editar uma consulta antiga continua livre. "Outro" serve quando não há procedimento.
+  if(!aid && !document.getElementById('ag-proc').value){ toast('Escolha o procedimento (ou "Outro")','vermelho'); document.getElementById('ag-proc').focus(); return; }
   // Verificar conflito de horário
   const{data:conflitos}=await db.from('agenda').select('id,nome,status').eq('data',data).eq('hora',hora).neq('status','cancelado');
   // BUG FIX: usar String() em ambos para evitar falha quando id é integer vs string
