@@ -8,8 +8,9 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { classificarResposta, classificarSaida, escolherConsulta, ultimos8, ultimos9 } from './resposta.mjs';
 
+// Webhook: quem chama é o servidor da Evolution, nunca um navegador — por isso NÃO há Access-Control-Allow-Origin
+// (antes era '*'). Sem esse cabeçalho nenhum site consegue chamar esta função a partir de uma página.
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-webhook-secret',
 };
 

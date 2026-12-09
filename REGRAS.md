@@ -60,6 +60,25 @@ de onboarding de clínica nova.
 - Se alguém "não vê a atualização": fechar todas as abas do sistema e abrir
   de novo com internet. Se persistir, no navegador: apagar dados do site.
 
+## Segurança das páginas (CSP, SRI) e das funções (CORS)
+
+- **CSP:** toda página `.html` tem um `<meta http-equiv="Content-Security-Policy">` logo depois do `<meta charset>`. Ele limita
+  de onde vêm scripts (só o próprio site e `cdn.jsdelivr.net`), estilos/fontes (Google Fonts), imagens e vídeos (o próprio site +
+  Supabase) e **para onde a página pode enviar dados** (`connect-src`: Supabase, ViaCEP, Z-API). O valor real: se um dia entrar
+  código malicioso numa tela, ele não consegue mandar o login da pessoa para fora. `'unsafe-inline'` continua em `script-src`
+  porque o sistema usa `onclick=` e scripts dentro das páginas; por isso o CSP **não** impede código injetado de rodar, só de
+  vazar dados e de carregar scripts de outros sites. Sem `eval`, sem iframes, sem `<form>` para fora.
+  **Página nova que chama um endereço de fora** (API, imagem, fonte): acrescente o endereço no CSP de TODAS as páginas que a usam,
+  senão o navegador bloqueia em produção (o teste `tests/seguranca-front.test.js` falha se um `fetch` apontar para host não liberado).
+  `configuracoes.html` aceita `https:` em `connect-src` porque testa a conexão com a Evolution que o usuário digita.
+- **SRI:** os scripts de CDN têm versão exata na URL, `integrity="sha384-…"` e `crossorigin="anonymous"`. Se a versão mudar, o
+  hash muda junto: baixe o arquivo e recalcule (`openssl dgst -sha384 -binary arquivo.js | openssl base64 -A`). Antes o
+  supabase-js era `@2` (atualizava sozinho); agora está fixo em **2.120.0** (`dist/umd/supabase.js`). Atualizar é decisão
+  consciente: trocar a versão nas páginas, recalcular o hash e testar.
+- **CORS das Edge Functions:** `criar-cliente-completo` e `whatsapp-enviar` só respondem a navegador vindo de
+  `sistemasdias.github.io` ou `*.sistemasdias.com.br` (antes: qualquer site). `whatsapp-webhook` não tem CORS nenhum (só a
+  Evolution o chama). **Mudou `index.ts` de função: publique de novo** (o GitHub Pages não publica função).
+
 ## Automação
 
 Nenhuma automação nova (cron, disparo em massa) entra já ligada. Ela nasce

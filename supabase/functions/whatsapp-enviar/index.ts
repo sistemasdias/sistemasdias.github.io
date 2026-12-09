@@ -7,9 +7,22 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+// CORS: só o próprio sistema (GitHub Pages ou subdomínio de clínica) pode chamar esta função pelo navegador.
+// Antes era '*' (qualquer site). Origem fora da lista: a resposta sai sem Access-Control-Allow-Origin e o navegador bloqueia.
+function origemPermitida(origin: string | null): boolean {
+  return !!origin && /^https:\/\/(sistemasdias\.github\.io|([a-z0-9-]+\.)?sistemasdias\.com\.br)$/.test(origin);
+}
+function comCors(req: Request, res: Response): Response {
+  const origin = req.headers.get('Origin');
+  if (!origemPermitida(origin)) return res;
+  const h = new Headers(res.headers);
+  h.set('Access-Control-Allow-Origin', origin!);
+  h.append('Vary', 'Origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -18,7 +31,7 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-Deno.serve(async (req) => {
+async function tratar(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -154,4 +167,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     return jsonResponse({ error: String(e?.message || e) }, 500);
   }
-});
+}
+
+Deno.serve(async (req) => comCors(req, await tratar(req)));
