@@ -214,7 +214,10 @@ textarea{resize:vertical;min-height:70px}
 
 @media(max-width:600px){
   .dados-grid{grid-template-columns:1fr 1fr}
-  .resumo-grid{grid-template-columns:1fr 1fr}
+  /* 3 cartões lado a lado, empilhados por dentro: antes estouravam a largura da tela */
+  .resumo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .rc{flex-direction:column;text-align:center;padding:.75rem .4rem;gap:6px;min-width:0}
+  .rn{font-size:18px;overflow-wrap:anywhere}
   .fg{grid-template-columns:1fr}
   .fgr.full{grid-column:1}
   .hero-nome{font-size:20px}

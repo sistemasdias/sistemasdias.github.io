@@ -43,7 +43,10 @@ localStorage.setItem('clinica_auth', JSON.stringify({ok:true, expires:Date.now()
 })();
 </script>`;
 
-let html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
+// PAGINA=paciente.html?id=p0 abre outra tela (modo foto/sonda); sem isso, a tela principal
+const PAGINA = process.env.PAGINA || 'index.html';
+const PAGINA_ARQ = PAGINA.split('?')[0];
+let html = fs.readFileSync(path.join(RAIZ, PAGINA_ARQ), 'utf8');
 html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^>]*><\/script>\s*/g, '');
 html = html.replace('<script src="config.js"></script>', STUB + '\n<script src="config.js"></script>');
 const roda = `<script>
@@ -80,8 +83,8 @@ html = html.replace(/<\/body>\s*<\/html>\s*$/, (FOTO || process.env.SONDA ? roda
 const srv = http.createServer((q, r) => {
   const nome = decodeURIComponent(q.url.split('?')[0]);
   // /celular.html: a página dentro de uma moldura com a largura pedida (o Chrome sem interface não passa de ~485 px de janela mínima)
-  if (nome === '/celular.html') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return r.end(`<body style="margin:0;background:#888"><iframe id="f" src="/index.html" style="width:${process.env.LARGURA || 375}px;height:${process.env.ALTURA || 1500}px;border:0;background:white"></iframe><script>setInterval(()=>{try{document.title=document.getElementById('f').contentDocument.title}catch(e){}},300)</script></body>`); }
-  if (nome === '/index.html') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return r.end(html); }
+  if (nome === '/celular.html') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return r.end(`<body style="margin:0;background:#888"><iframe id="f" src="/${PAGINA}" style="width:${process.env.LARGURA || 375}px;height:${process.env.ALTURA || 1500}px;border:0;background:white"></iframe><script>setInterval(()=>{try{document.title=document.getElementById('f').contentDocument.title}catch(e){}},300)</script></body>`); }
+  if (nome === '/' + PAGINA_ARQ) { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return r.end(html); }
   const f = path.join(RAIZ, nome);
   if (!f.startsWith(RAIZ) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream' }); r.end(fs.readFileSync(f));
