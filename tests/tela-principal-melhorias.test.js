@@ -275,7 +275,7 @@ test('celular: regras de tela pequena para cartões da agenda, botões da lista 
   assert.match(mq, /\.ag-stats-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important\}/);
   assert.match(mq, /\.pa\{display:grid;grid-template-columns:repeat\(4,1fr\)/);
   assert.match(mq, /\.pa \.btn\{[^}]*min-height:40px/);
-  assert.match(html, /class="ag-stats-grid"/);
+  assert.match(html + codigo, /class="ag-stats-grid"/);
 });
 
 test('celular: a página declara viewport e nenhum modal novo passa de 100% da largura', () => {

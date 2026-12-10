@@ -7,11 +7,12 @@
 // CACHE_NAME); sem internet, cai no cache. Mudar o CACHE_NAME continua
 // servindo pra forçar limpeza geral de cache antigo em todos os aparelhos.
 
-const CACHE_NAME = 'clinica-cache-v70';
+const CACHE_NAME = 'clinica-cache-v71';
 
 // Arquivos do app que ficam em cache (shell do app)
 const APP_SHELL = [
   './index.html',
+  './js/index-principal.js',
   './login.html',
   './config.js',
   './manifest.json',

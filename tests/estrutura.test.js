@@ -2,7 +2,7 @@
 // e código que procura um elemento (id) que não está mais na página.
 const test = require('node:test');
 const assert = require('node:assert');
-const { ler, paginasHtml, scriptsInline } = require('./helpers');
+const { ler, lerComJs, paginasHtml, scriptsInline } = require('./helpers');
 
 const config = ler('config.js');
 
@@ -24,7 +24,7 @@ const IDS_CONFERIDOS = {
 };
 
 for (const pagina of paginasHtml()) {
-  const html = ler(pagina);
+  const html = lerComJs(pagina);
   const codigo = scriptsInline(html).join('\n') + '\n' + config;
 
   test(`botões: toda função chamada em onclick/onchange existe (${pagina})`, () => {

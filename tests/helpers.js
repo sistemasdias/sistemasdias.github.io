@@ -12,12 +12,13 @@ function paginasHtml() {
   return fs.readdirSync(RAIZ).filter(f => f.endsWith('.html')).sort();
 }
 
-// Scripts inline (sem src) de uma página, na ordem.
+// Scripts de uma página, na ordem em que rodam: os inline e também os arquivos locais em js/ (ex.: js/index-principal.js),
+// que são o mesmo código que antes ficava inline. Scripts de fora (CDN, config.js) não entram.
 function scriptsInline(html) {
-  const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
+  const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>|<script[^>]*\bsrc="(js\/[^"?]+)(?:\?[^"]*)?"[^>]*><\/script>/g;
   const saida = [];
   let m;
-  while ((m = re.exec(html))) saida.push(m[1]);
+  while ((m = re.exec(html))) saida.push(m[2] ? fs.readFileSync(path.join(RAIZ, m[2]), 'utf8').replace(/\r\n/g, '\n') : m[1]);
   return saida;
 }
 
@@ -87,4 +88,10 @@ function montarDeCodigo(codigo, nomes, contexto = {}, linhas = []) {
   return fabrica(...chaves.map(k => contexto[k]));
 }
 
-module.exports = { RAIZ, ler, paginasHtml, scriptsInline, extrairFuncao, montar, montarDeJs, montarDeCodigo };
+// HTML da página + o JS externo dela (js/*.js), para testes que procuram marcação que o JS monta.
+function lerComJs(arquivo) {
+  const html = ler(arquivo);
+  return html + '\n' + [...html.matchAll(/<script[^>]*\bsrc="(js\/[^"?]+)/g)].map(m => ler(m[1])).join('\n');
+}
+
+module.exports = { RAIZ, ler, lerComJs, paginasHtml, scriptsInline, extrairFuncao, montar, montarDeJs, montarDeCodigo };
