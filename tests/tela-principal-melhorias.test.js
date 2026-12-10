@@ -322,3 +322,9 @@ test('agenda online: procedimento é obrigatório no passo 1 (e o campo avisa co
   assert.ok(h.includes('<label>Procedimento desejado *</label>'));
   assert.ok(h.includes("if(!document.getElementById('p-proc').value.trim()){ alert("));
 });
+
+test('guia de instalação do app: página existe, cobre Android e iPhone e é linkada da ajuda', () => {
+  const g = ler('instalar-app.html');
+  assert.ok(g.includes('Celular Android (Chrome)') && g.includes('iPhone (Safari)') && g.includes('Adicionar à Tela de Início'));
+  assert.ok(ler('ajuda.html').includes('href="instalar-app.html"'));
+});

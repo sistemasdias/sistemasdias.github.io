@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://nathaeuqbeqlvkftbmes.supabase.co; media-src 'self' blob: https://nathaeuqbeqlvkftbmes.supabase.co; connect-src 'self' https://nathaeuqbeqlvkftbmes.supabase.co https://viacep.com.br https://api.z-api.io; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Instalar o app</title>
+  <script>window.PAGINA_PUBLICA = true;</script>
+  <script src="config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root{
+      --verde:#2D9B6F;--verde-c:#e8f5f0;--verde-e:#1a6e4a;
+      --txt:#1a1a2e;--ct:#6b7280;--bg:#f5f7fa;--card:#fff;--borda:#e5e7eb;
+    }
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding-bottom:3rem}
+    .header{background:var(--verde);color:white;text-align:center;padding:1.25rem 1rem;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+    .header-logo{background:white;border-radius:10px;padding:4px 12px;display:inline-block;margin-bottom:8px}
+    .header-logo img{height:48px;object-fit:contain;display:block}
+    .header h1{font-size:16px;font-weight:700;margin:2px 0}
+    .header p{font-size:11px;opacity:.85}
+    .container{max-width:720px;margin:0 auto;padding:1.5rem 1rem}
+    .card{background:var(--card);border-radius:14px;padding:1.75rem;border:1px solid var(--borda);box-shadow:0 1px 4px rgba(0,0,0,.05);line-height:1.65;font-size:14px}
+    .card h1.titulo{font-size:20px;margin-bottom:4px}
+    .atualizado{font-size:12px;color:var(--ct);margin-bottom:1.5rem}
+    .card h2{font-size:15px;color:var(--verde-e);margin:1.75rem 0 .6rem}
+    .card h2:first-of-type{margin-top:0}
+    .card p{margin-bottom:.75rem}
+    .card ul{margin:.5rem 0 1rem 1.25rem}
+    .card li{margin-bottom:.4rem}
+    .voltar{display:inline-block;margin-bottom:1rem;color:var(--verde-e);text-decoration:none;font-weight:600;font-size:13px}
+    .voltar:hover{text-decoration:underline}
+  </style>
+<body>
+
+<div class="header">
+  <div class="header-logo"><img id="header-logo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo"/></div>
+  <h1 id="header-nome">Clínica</h1>
+  <p id="header-esp"></p>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h1 class="titulo">📲 Instalar o sistema no celular</h1>
+    <div class="atualizado">Leva menos de um minuto, não ocupa quase espaço e não precisa de loja de aplicativos.</div>
+
+    <p>Instalado, o sistema ganha um ícone na tela inicial e abre em tela cheia, como um aplicativo. Os dados continuam os mesmos, sempre atualizados.</p>
+
+    <h2>🤖 Celular Android (Chrome)</h2>
+    <ul>
+      <li>Abra o endereço da clínica no <strong>Chrome</strong> e entre com seu login.</li>
+      <li>Toque nos <strong>três pontinhos</strong> no canto de cima.</li>
+      <li>Toque em <strong>Instalar aplicativo</strong> (ou "Adicionar à tela inicial").</li>
+      <li>Confirme em <strong>Instalar</strong>. O ícone aparece na tela inicial.</li>
+    </ul>
+
+    <h2>🍎 iPhone (Safari)</h2>
+    <p>No iPhone precisa ser pelo <strong>Safari</strong>. Pelo Chrome não aparece a opção.</p>
+    <ul>
+      <li>Abra o endereço da clínica no <strong>Safari</strong> e entre com seu login.</li>
+      <li>Toque no botão de <strong>compartilhar</strong> (o quadrado com uma seta para cima, embaixo da tela).</li>
+      <li>Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+      <li>Toque em <strong>Adicionar</strong>. O ícone aparece na tela inicial.</li>
+    </ul>
+
+    <h2>💻 No computador</h2>
+    <ul>
+      <li>No <strong>Chrome</strong> ou <strong>Edge</strong>, procure o ícone de instalar no canto direito da barra de endereço, ou o botão <strong>Instalar app</strong> dentro do sistema.</li>
+    </ul>
+
+    <h2>Dicas</h2>
+    <ul>
+      <li>Use sempre o <strong>endereço da sua clínica</strong>. É ele que define o nome e a logo do aplicativo.</li>
+      <li>Depois de uma atualização do sistema, se algo parecer antigo, feche o aplicativo e abra de novo.</li>
+      <li>O sistema precisa de internet para funcionar. Os dados ficam guardados com segurança, não no celular.</li>
+      <li>Para sair, use o botão de sair do próprio sistema. Se emprestar o celular, saia antes.</li>
+    </ul>
+
+    <h2>Não deu certo?</h2>
+    <p>Confira se está no navegador certo (Chrome no Android, Safari no iPhone) e se entrou com seu login antes de instalar. Se ainda assim não aparecer a opção, fale com o suporte.</p>
+  </div>
+</div>
+
+<script>
+(async () => {
+  if (window.CLINICA_CONFIG_PRONTO) await window.CLINICA_CONFIG_PRONTO;
+  const c = (typeof CLINICA_CONFIG !== 'undefined') ? CLINICA_CONFIG : {};
+  // Guia genérico: serve para qualquer clínica. Só enfeita com o nome e a logo quando a clínica é identificada.
+  if (c._id) {
+    document.getElementById('header-logo').src = c.logo || LOGO_VAZIO; document.getElementById('header-logo').style.display = c.logo ? '' : 'none';
+    document.getElementById('header-nome').textContent = c.nome || 'Clínica';
+    document.getElementById('header-esp').textContent = c.especialidade || '';
+    document.title = 'Instalar o app — ' + (c.nome || 'Clínica');
+  }
+})();
+</script>
+</body>
+</html>
