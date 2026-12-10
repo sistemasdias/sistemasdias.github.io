@@ -33,6 +33,7 @@ test('js externo: a tela principal carrega o script principal depois do config.j
 
 test('js externo: o service worker pré-guarda o arquivo (funciona sem internet)', () => {
   assert.ok(ler('sw.js').includes("'./js/index-principal.js'"));
+  for (const r of referencias) if (ler('sw.js').includes("'./" + r.pagina + "'")) assert.ok(ler('sw.js').includes("'./" + r.arquivo + "'"), r.pagina + ': falta ' + r.arquivo + ' no sw.js');
 });
 
 test('js externo: o arquivo não contém a sequência que fecharia um <script> (seguro mesmo se voltar inline)', () => {
