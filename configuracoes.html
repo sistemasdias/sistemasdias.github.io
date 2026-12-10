@@ -664,6 +664,16 @@
 
       <div id="wz-evo-instancias-lista" style="margin-bottom:1rem"></div>
 
+      <div style="margin-bottom:1rem;padding:.75rem 1rem;border:1px solid var(--borda);border-radius:8px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">📱 Conectar o WhatsApp da clínica</div>
+        <div style="font-size:12px;color:var(--ct);margin-bottom:.5rem;line-height:1.6">
+          Gera o QR code da instância ativa. No celular do número que vai enviar: WhatsApp → Aparelhos conectados → Conectar um aparelho → aponte para o QR.
+        </div>
+        <button onclick="conectarWhatsapp()" id="wz-conectar-btn" style="padding:.5rem 1.25rem;background:var(--verde);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">Ver estado / gerar QR</button>
+        <span id="wz-conectar-msg" style="font-size:12px;margin-left:.5rem"></span>
+        <div id="wz-conectar-qr" style="margin-top:.75rem"></div>
+      </div>
+
       <div class="fg" style="margin-bottom:.875rem">
         <div class="fi">
           <label>Nome da instância</label>
@@ -716,6 +726,16 @@
         </div>
         <div class="fg full" style="margin-bottom:.75rem">
           <div class="fi">
+            <label>Pergunta "Você conseguiu comparecer?" (às 19h)</label>
+            <select id="cfg-whatsapp-comparecimento" onchange="salvarComparecimentoWhatsapp()">
+              <option value="off">Desligado (padrão)</option>
+              <option value="on">Ligado — às 19h pergunta a quem tinha consulta hoje; "sim" marca realizado e "não" marca falta</option>
+            </select>
+            <span class="hint" id="cfg-whatsapp-comparecimento-msg"></span>
+          </div>
+        </div>
+        <div class="fg full" style="margin-bottom:.75rem">
+          <div class="fi">
             <label>Números autorizados</label>
             <input type="text" id="wz-evo-numeros-autorizados" placeholder="Ex: 5517999999999"/>
           </div>
@@ -733,6 +753,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/configuracoes.js?v=e47b5abe"></script>
+<script src="js/configuracoes.js?v=17b95995"></script>
 </body>
 </html>

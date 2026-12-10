@@ -39,3 +39,20 @@ test('js externo: o service worker pré-guarda o arquivo (funciona sem internet)
 test('js externo: o arquivo não contém a sequência que fecharia um <script> (seguro mesmo se voltar inline)', () => {
   assert.ok(!/<\/script/i.test(ler('js/index-principal.js')));
 });
+
+test('configurações: chave do comparecimento e botão de QR do WhatsApp estão ligados ao código', () => {
+  const html = ler('configuracoes.html');
+  const js = ler('js/configuracoes.js');
+  assert.ok(html.includes('id="cfg-whatsapp-comparecimento"') && html.includes('salvarComparecimentoWhatsapp()'));
+  assert.ok(js.includes("update({whatsapp_comparecimento: ligado})"));
+  assert.ok(js.includes("c.whatsapp_comparecimento ? 'on' : 'off'"));
+  assert.ok(html.includes('conectarWhatsapp()') && js.includes('/functions/v1/whatsapp-conectar'));
+});
+
+test('whatsapp-conectar: exige login e administrador, só mexe na instância da própria clínica, CORS restrito', () => {
+  const ts = ler('supabase/functions/whatsapp-conectar/index.ts');
+  assert.ok(ts.includes("auth.getUser()") && ts.includes('eh_admin'));
+  assert.ok(ts.includes(".eq('clinica_id', chamador.clinica_id)"));
+  assert.ok(!ts.includes("'Access-Control-Allow-Origin': '*'"));
+  assert.ok(ts.includes('sistemasdias\\.com\\.br'));
+});

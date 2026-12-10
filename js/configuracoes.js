@@ -215,6 +215,71 @@ async function salvarConfirmacaoWhatsapp(){
   msg.style.color = 'var(--verde-e)';
 }
 
+// Conectar o WhatsApp: pergunta o estado da instância ativa e, se não estiver conectada, mostra o QR (renova a cada 20 s até conectar).
+let _conectarTimer = null;
+async function _chamarConectar(acao){
+  const auth = JSON.parse(localStorage.getItem('clinica_auth')||'{}');
+  if(!auth.access_token) throw new Error('Sessão expirada, faça login novamente');
+  const res = await fetch(`${SB_URL}/functions/v1/whatsapp-conectar`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':`Bearer ${auth.access_token}`,'apikey':SB_KEY},
+    body: JSON.stringify({acao})
+  });
+  const d = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(d.error || 'falha ao falar com o servidor');
+  return d;
+}
+async function conectarWhatsapp(){
+  const msg = document.getElementById('wz-conectar-msg');
+  const box = document.getElementById('wz-conectar-qr');
+  const btn = document.getElementById('wz-conectar-btn');
+  clearTimeout(_conectarTimer);
+  btn.disabled = true;
+  try{
+    const d = await _chamarConectar('qr');
+    if(d.estado === 'open'){
+      box.innerHTML = '';
+      msg.textContent = '✅ WhatsApp conectado';
+      msg.style.color = 'var(--verde-e)';
+      return;
+    }
+    if(d.qr && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(d.qr)){
+      box.innerHTML = '<img alt="QR code do WhatsApp" style="width:220px;height:220px;background:#fff;padding:8px;border-radius:8px"/>';
+      box.firstChild.src = d.qr;
+      msg.textContent = 'Escaneie com o celular. O QR se renova sozinho.';
+    } else {
+      msg.textContent = 'Gerando o QR, aguarde…';
+    }
+    msg.style.color = 'var(--ct)';
+    _conectarTimer = setTimeout(conectarWhatsapp, 20000);
+  }catch(e){
+    msg.textContent = '❌ ' + (e.message||e);
+    msg.style.color = 'var(--vermelho)';
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+// Liga/desliga a pergunta das 19h "Você conseguiu comparecer?" (config_clinica.whatsapp_comparecimento). Salva na hora.
+async function salvarComparecimentoWhatsapp(){
+  const sel = document.getElementById('cfg-whatsapp-comparecimento');
+  const msg = document.getElementById('cfg-whatsapp-comparecimento-msg');
+  if(!configId){
+    msg.textContent = '❌ Configuração da clínica ainda não carregou, aguarde e tente de novo';
+    msg.style.color = 'var(--vermelho)';
+    return;
+  }
+  const ligado = sel.value === 'on';
+  const {error} = await sb.from('config_clinica').update({whatsapp_comparecimento: ligado}).eq('id', configId);
+  if(error){
+    msg.textContent = '❌ '+error.message;
+    msg.style.color = 'var(--vermelho)';
+    return;
+  }
+  msg.textContent = ligado ? '✅ Ligado — a primeira pergunta sai às 19h, só para consultas de hoje ainda em aberto' : '✅ Desligado';
+  msg.style.color = 'var(--verde-e)';
+}
+
 // Função global para enviar mensagem via API (usada pelo index.html)
 // Salva no localStorage para o index.html consumir
 function wzEnviarMensagem(telefone, mensagem, tipoNotif){
@@ -442,6 +507,7 @@ async function init(){
     configId = c.id;
     taxasCartaoPreencher(c.taxas_cartao);
     document.getElementById('cfg-whatsapp-confirmacao').value = c.whatsapp_confirmacao || 'off';
+    document.getElementById('cfg-whatsapp-comparecimento').value = c.whatsapp_comparecimento ? 'on' : 'off';
     document.getElementById('cfg-pix-chave').value   = c.pix_chave || '';
     document.getElementById('cfg-pix-titular').value = c.pix_titular || '';
     document.getElementById('cfg-logo').value  = c.logo_url || '';
