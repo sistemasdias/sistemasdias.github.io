@@ -316,3 +316,9 @@ test('ficha do paciente no celular: os 3 cartões de resumo cabem na largura (3 
   assert.ok(celular.includes('.resumo-grid{grid-template-columns:repeat(3,minmax(0,1fr))'));
   assert.ok(celular.includes('.rc{flex-direction:column'));
 });
+
+test('agenda online: procedimento é obrigatório no passo 1 (e o campo avisa com asterisco)', () => {
+  const h = ler('agenda-online.html');
+  assert.ok(h.includes('<label>Procedimento desejado *</label>'));
+  assert.ok(h.includes("if(!document.getElementById('p-proc').value.trim()){ alert("));
+});

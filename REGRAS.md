@@ -69,8 +69,8 @@ de onboarding de clínica nova.
 - **Alertas de retorno:** agrupados em Atrasados (até 180 dias), Esta semana (até 7 dias), Próximos e "Muito atrasados (mais de 6 meses)"
   (os dois últimos começam recolhidos; o de muito atrasados fica por último, porque retorno de anos atrás raramente volta), 25 por vez.
 - **Procedimento obrigatório ao criar consulta** (`salvarConsulta`): sem ele o painel de faltas e os relatórios ficam cegos. Editar consulta
-  antiga continua livre; "Outro" é a saída quando não há procedimento. Páginas que criam consulta por outro caminho (agenda-online,
-  agenda-add, pedidos online) não passam por essa regra.
+  antiga continua livre; "Outro" é a saída quando não há procedimento. A agenda online (`agenda-online.html`) também exige o procedimento no passo 1.
+  Bloqueios de horário não têm procedimento de propósito, e `agenda-add.html` não grava consulta.
 - **Adiar / dispensar alerta** (botão "⏸ Adiar" no cartão): adiar 7/30/90 dias ou até uma data; o alerta sai da lista e volta sozinho
   na data (filtro "⏸ Adiados" mostra os adiados, com "Voltar agora"). Dispensar exige um motivo da lista e guarda motivo e data.
   Tudo fica em `pacientes.retornos_status` com chaves `<id>_<tratamento>__ate`, `__adiado_em`, `__motivo`, `__motivo_em`

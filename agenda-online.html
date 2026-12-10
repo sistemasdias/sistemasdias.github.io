@@ -112,7 +112,7 @@
       <div class="fg">
         <div class="full"><label>Nome completo *</label><input type="text" id="p-nome" placeholder="Seu nome completo"/></div>
         <div class="full"><label>WhatsApp *</label><input type="tel" id="p-tel" placeholder="(17) 99101-6897" oninput="mascaraTel(this)" maxlength="15"/></div>
-        <div class="full"><label>Procedimento desejado</label><input type="text" id="p-proc" placeholder="Ex: Avaliação, limpeza, clareamento..."/></div>
+        <div class="full"><label>Procedimento desejado *</label><input type="text" id="p-proc" placeholder="Ex: Avaliação, limpeza, clareamento... (não sabe? escreva Avaliação)"/></div>
         <div class="full"><label>Observações (opcional)</label><textarea id="p-obs" rows="2" placeholder="Alguma informação importante para a Dra.?" style="min-height:70px;resize:none"></textarea></div>
       </div>
       <button class="btn-pri" onclick="irPasso2()" style="margin-top:.75rem">Próximo: Escolher data →</button>
@@ -280,6 +280,8 @@ function irPasso2(){
   const nome=(document.getElementById('p-nome')?.value||'').trim();
   const tel=(document.getElementById('p-tel')?.value||'').trim();
   if(!nome||!tel){ alert('Preencha nome e WhatsApp para continuar.'); return; }
+  // procedimento obrigatório: sem ele a clínica e o painel de faltas não sabem do que se trata
+  if(!document.getElementById('p-proc').value.trim()){ alert('Diga qual procedimento você deseja (se não souber, escreva "Avaliação").'); return; }
   const p1=document.getElementById('passo1');
   const p2=document.getElementById('passo2');
   if(!p1||!p2){ alert('Erro: elementos não encontrados.'); return; }
