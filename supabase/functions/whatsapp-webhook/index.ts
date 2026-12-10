@@ -6,7 +6,7 @@
 // Só grava com a service_role key, que ignora RLS por natureza.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { classificarResposta, classificarSaida, escolherConsulta, ultimos8, ultimos9 } from './resposta.mjs';
+import { classificarComparecimento, classificarResposta, classificarSaida, escolherConsulta, escolherPerguntaAberta, ultimos8, ultimos9 } from './resposta.mjs';
 
 // Webhook: quem chama é o servidor da Evolution, nunca um navegador — por isso NÃO há Access-Control-Allow-Origin
 // (antes era '*'). Sem esse cabeçalho nenhum site consegue chamar esta função a partir de uma página.
@@ -247,6 +247,69 @@ async function processarRespostaPaciente(
     ? `Obrigada, ${primeiroNome}! Sua consulta de ${quando} está confirmada. Te esperamos! 💚`
     : `Tudo bem, ${primeiroNome}! Avisei a equipe e logo entramos em contato para encontrar um novo horário. 😊`;
   await enviarTexto(instanciaNome, numeroRemetente, msg);
+}
+
+// A paciente respondeu "1" ou "2" à pergunta "Você conseguiu comparecer?" (enviada às 19h por
+// comparecimento-processar). Só age se existir uma pergunta ABERTA para esse número (feita nas últimas
+// 24 h, sem resposta, consulta ainda em aberto) — sem isso, "1"/"2" segue o fluxo normal (confirmação).
+// "1" marca a consulta como realizada; "2" marca falta. Fica no histórico da paciente como vindo do
+// WhatsApp e dá para desfazer na tela. Devolve true se tratou a mensagem.
+async function processarRespostaComparecimento(
+  adminClient: ReturnType<typeof createClient>,
+  clinicaId: string,
+  instanciaNome: string,
+  numeroRemetente: string,
+  texto: string,
+): Promise<boolean> {
+  const resposta = classificarComparecimento(texto);
+  if (!resposta) return false;
+  const n9 = ultimos9(numeroRemetente);
+  if (!n9) return false;
+
+  const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: candidatas } = await adminClient
+    .from('agenda')
+    .select('id, nome, data, hora, status, telefone, paciente_id, procedimento, comparecimento_perguntado_em, comparecimento_resposta')
+    .eq('clinica_id', clinicaId)
+    .gte('comparecimento_perguntado_em', desde)
+    .is('comparecimento_resposta', null)
+    .in('status', ['agendado', 'pendente', 'confirmado']);
+  if (!candidatas || !candidatas.length) return false;
+
+  const idsPac = [...new Set(candidatas.map((c: any) => c.paciente_id).filter(Boolean))];
+  const telPac: Record<string, string> = {};
+  if (idsPac.length) {
+    const { data: pacs } = await adminClient.from('pacientes').select('id, telefone').in('id', idsPac);
+    (pacs || []).forEach((p: any) => { telPac[p.id] = p.telefone || ''; });
+  }
+  const dela = candidatas.filter((c: any) =>
+    ultimos9(c.telefone) === n9 || (c.paciente_id && ultimos9(telPac[c.paciente_id]) === n9));
+  const alvo: any = escolherPerguntaAberta(dela);
+  if (!alvo) return false;
+
+  // .is('comparecimento_resposta', null): se a paciente responder duas vezes seguidas, só a primeira vale
+  const { data: atualizada, error } = await adminClient
+    .from('agenda')
+    .update({ status: resposta === 'compareceu' ? 'realizado' : 'faltou', comparecimento_resposta: resposta })
+    .eq('id', alvo.id)
+    .is('comparecimento_resposta', null)
+    .in('status', ['agendado', 'pendente', 'confirmado'])
+    .select('id');
+  if (error) { console.error('[comparecimento]', error.message); return true; }
+  if (!atualizada || !atualizada.length) return true;
+
+  await adminClient.from('historico_paciente').insert({
+    clinica_id: clinicaId,
+    paciente_id: alvo.paciente_id || null,
+    acao: resposta === 'compareceu' ? 'Comparecimento (WhatsApp)' : 'Falta (WhatsApp)',
+    descricao: `${alvo.nome} · ${alvo.data} ${String(alvo.hora).slice(0, 5)} — a paciente respondeu ${resposta === 'compareceu' ? '1 (compareceu)' : '2 (não compareceu)'}`,
+  });
+
+  const primeiroNome = String(alvo.nome || '').split(' ')[0];
+  await enviarTexto(instanciaNome, numeroRemetente, resposta === 'compareceu'
+    ? `Obrigada, ${primeiroNome}! Foi um prazer te receber. 💚`
+    : `Tudo bem, ${primeiroNome}! Sentimos sua falta hoje. Quando quiser, é só chamar para marcarmos um novo horário. 😊`);
+  return true;
 }
 
 // A paciente respondeu "SAIR" a uma divulgação: marca a ficha como "não enviar divulgação" e tira
@@ -951,6 +1014,13 @@ Deno.serve(async (req) => {
       // "SAIR" de quem recebeu divulgação: atende sempre, antes de qualquer outra regra.
       if (!linha.from_me && classificarSaida(texto)
         && await processarSaidaDivulgacao(adminClient, instancia.clinica_id, instanciaNome, numeroRemetente)) {
+        continue;
+      }
+
+      // "1"/"2" em resposta à pergunta de comparecimento (só se houver pergunta aberta para esse número).
+      if (!linha.from_me && classificarComparecimento(texto)
+        && !(await estaAutorizado(adminClient, instancia.clinica_id, numeroRemetente))
+        && await processarRespostaComparecimento(adminClient, instancia.clinica_id, instanciaNome, numeroRemetente, texto)) {
         continue;
       }
 

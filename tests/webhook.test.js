@@ -23,6 +23,10 @@ function bancoFalso(tabelas) {
         afetadas.forEach(r => Object.assign(r, st.dados));
         return { data: afetadas, error: null };
       }
+      if (st.op === 'insert') {
+        (tabelas[nome] = tabelas[nome] || []).push({ ...st.dados });
+        return { data: null, error: null };
+      }
       if (st.op === 'upsert') {
         const novas = [];
         for (const l of st.dados) {
@@ -38,6 +42,7 @@ function bancoFalso(tabelas) {
       select() { return q; },
       eq(c, v) { st.filtros.push(r => r[c] === v); return q; },
       neq(c, v) { st.filtros.push(r => r[c] !== v); return q; },
+      is(c, v) { st.filtros.push(r => (r[c] ?? null) === v); return q; },
       gte(c, v) { st.filtros.push(r => r[c] >= v); return q; },
       lte(c, v) { st.filtros.push(r => r[c] <= v); return q; },
       in(c, vs) { st.filtros.push(r => vs.includes(r[c])); return q; },
@@ -45,6 +50,7 @@ function bancoFalso(tabelas) {
       order() { return q; },
       maybeSingle() { st.single = true; return Promise.resolve(executar()); },
       update(d) { st.op = 'update'; st.dados = d; return q; },
+      insert(d) { st.op = 'insert'; st.dados = d; return q; },
       upsert(d, o) { st.op = 'upsert'; st.dados = d; st.opcoes = o; return q; },
       then(res, rej) { return Promise.resolve(executar()).then(res, rej); },
     };
@@ -61,8 +67,8 @@ async function montarWebhook(tabelas) {
   const Deno = { env: { get: k => ({ EVOLUTION_API_URL: 'http://evo', EVOLUTION_API_KEY: 'k', SUPABASE_URL: 'u', SUPABASE_SERVICE_ROLE_KEY: 's' })[k] }, serve: h => { handler = h; } };
   const fetchFalso = async (url, o) => { enviados.push({ url, corpo: JSON.parse(o.body) }); return { ok: true }; };
   const mod = await import(pathToFileURL(path.join(DIR, 'resposta.mjs')).href);
-  new Function('createClient', 'classificarResposta', 'classificarSaida', 'escolherConsulta', 'ultimos8', 'ultimos9', 'Deno', 'fetch',
-    fonte)(() => bancoFalso(tabelas), mod.classificarResposta, mod.classificarSaida, mod.escolherConsulta, mod.ultimos8, mod.ultimos9, Deno, fetchFalso);
+  new Function('createClient', 'classificarResposta', 'classificarSaida', 'escolherConsulta', 'ultimos8', 'ultimos9', 'classificarComparecimento', 'escolherPerguntaAberta', 'Deno', 'fetch',
+    fonte)(() => bancoFalso(tabelas), mod.classificarResposta, mod.classificarSaida, mod.escolherConsulta, mod.ultimos8, mod.ultimos9, mod.classificarComparecimento, mod.escolherPerguntaAberta, Deno, fetchFalso);
   const chamar = (texto, { jid = '5517997716697@s.whatsapp.net', fromMe = false, id } = {}) =>
     handler({
       method: 'POST', url: 'http://x/', headers: { get: () => null },
@@ -192,4 +198,50 @@ test('SAIR: quem não recebeu divulgação, frase longa ou mensagem da própria 
   assert.strictEqual(t.pacientes[0].sem_divulgacao, false);
   assert.strictEqual(t.divulgacao_envios[1].status, 'pendente');
   assert.strictEqual(enviados.length, 0);
+});
+
+// ── Pergunta de comparecimento (resposta "1"/"2"): só vale com pergunta aberta ──
+function agoraISO(minAtras = 60) { return new Date(Date.now() - minAtras * 60000).toISOString(); }
+function cenarioComparecimento(extraAgenda = {}) {
+  const t = cenario('responder', { historico_paciente: [] });
+  Object.assign(t.agenda[0], { data: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), comparecimento_perguntado_em: agoraISO(), comparecimento_resposta: null, ...extraAgenda });
+  return t;
+}
+
+test('comparecimento: "2" com pergunta aberta marca falta, registra no histórico e agradece', async () => {
+  const t = cenarioComparecimento(); const { chamar, enviados } = await montarWebhook(t);
+  await chamar('2');
+  assert.strictEqual(t.agenda[0].status, 'faltou');
+  assert.strictEqual(t.agenda[0].comparecimento_resposta, 'faltou');
+  assert.strictEqual(t.agenda[0].paciente_resposta, null);          // não confundiu com a confirmação de consulta
+  assert.strictEqual(t.historico_paciente.length, 1);
+  assert.strictEqual(t.historico_paciente[0].acao, 'Falta (WhatsApp)');
+  assert.strictEqual(t.historico_paciente[0].clinica_id, 'C1');
+  assert.match(enviados[0].corpo.text, /Sentimos sua falta/);
+  assert.strictEqual(t.agenda[1].status, 'agendado');               // outras consultas intactas
+  assert.strictEqual(t.agenda[2].status, 'agendado');               // outra clínica intacta
+});
+
+test('comparecimento: "1" marca realizada; segunda resposta não muda nada nem repete mensagem', async () => {
+  const t = cenarioComparecimento(); const { chamar, enviados } = await montarWebhook(t);
+  await chamar('1');
+  assert.strictEqual(t.agenda[0].status, 'realizado');
+  assert.strictEqual(t.agenda[0].comparecimento_resposta, 'compareceu');
+  assert.strictEqual(enviados.length, 1);
+  await chamar('2');                                                // arrependeu: não vira falta sozinha
+  assert.strictEqual(t.agenda[0].status, 'realizado');
+  assert.strictEqual(t.historico_paciente.length, 1);
+});
+
+test('comparecimento: sem pergunta aberta (ou pergunta velha), "1" segue como confirmação normal', async () => {
+  const t = cenario('registrar', { historico_paciente: [] }); const { chamar } = await montarWebhook(t);
+  await chamar('1');
+  assert.strictEqual(t.agenda[0].status, 'confirmado');             // fluxo de confirmação de consulta, intacto
+  assert.strictEqual(t.historico_paciente.length, 0);
+  const v = cenarioComparecimento({ comparecimento_perguntado_em: agoraISO(26 * 60) });   // perguntada há 26 h
+  v.config_clinica[0].whatsapp_confirmacao = 'registrar';
+  const w = await montarWebhook(v);
+  await w.chamar('2');
+  assert.notStrictEqual(v.agenda[0].status, 'faltou');
+  assert.strictEqual(v.agenda[0].paciente_resposta, 'remarcar');    // virou pedido de remarcação, como sempre foi
 });

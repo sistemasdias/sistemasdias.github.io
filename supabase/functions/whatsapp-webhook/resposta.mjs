@@ -82,3 +82,32 @@ export function escolherConsulta(consultas, hojeISO, janelaDias = 4) {
     .sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')));
   return candidatas[0] || null;
 }
+
+// ── Resposta à pergunta "Você conseguiu comparecer?" (1 = sim, 2 = não) ──
+// Só vale quando há uma pergunta ABERTA para aquele número (ver escolherPerguntaAberta). Regra de ouro
+// de sempre: só mensagem curta e inequívoca. "Não" sozinho NÃO conta (pode ser resposta a outra coisa).
+const COMPARECEU = new Set(['1', 'compareci', 'eu compareci', 'sim compareci', 'fui', 'eu fui', 'sim fui', 'estive la']);
+const FALTOU = new Set(['2', 'nao compareci', 'nao fui', 'faltei', 'nao consegui ir', 'nao consegui comparecer', 'nao pude ir', 'nao pude comparecer']);
+
+// -> 'compareceu' | 'faltou' | null
+export function classificarComparecimento(texto) {
+  const bruto = String(texto ?? '');
+  if (bruto.length > 40) return null;
+  const t = normalizar(bruto);
+  if (COMPARECEU.has(t)) return 'compareceu';
+  if (FALTOU.has(t)) return 'faltou';
+  return null;
+}
+
+// Entre as consultas do número, a pergunta aberta mais recente: perguntada nas últimas 24 h, ainda sem
+// resposta e com a consulta ainda em aberto. Sem pergunta aberta -> null (a mensagem segue o fluxo normal).
+export function escolherPerguntaAberta(consultas, agora = new Date(), horas = 24) {
+  const corte = agora.getTime() - horas * 60 * 60 * 1000;
+  const abertas = (consultas || []).filter((c) => c
+    && c.comparecimento_perguntado_em
+    && !c.comparecimento_resposta
+    && ['agendado', 'pendente', 'confirmado'].includes(c.status)
+    && new Date(c.comparecimento_perguntado_em).getTime() >= corte);
+  abertas.sort((a, b) => new Date(b.comparecimento_perguntado_em) - new Date(a.comparecimento_perguntado_em));
+  return abertas[0] || null;
+}

@@ -289,3 +289,19 @@ excluídos, por quem ou quando (o backup diário não pega o que é criado e apa
   Storage (fotos, ficha digitalizada). Restaurar orçamento não volta a descontar o estoque.
 - Teste: a migração foi testada em Postgres local (PGlite) com esqueleto das tabelas — exemplo não entra, RLS por
   clínica/permissão, restauração completa e parcial, idempotência, exclusão sem usuário não trava.
+
+## Pergunta de comparecimento pelo WhatsApp ("Você conseguiu comparecer? 1 = sim, 2 = não")
+
+- **Nasce DESLIGADA.** `config_clinica.whatsapp_comparecimento` (padrão `false`). Liga por SQL na clínica desejada; não há tela para isso ainda.
+- **Envio:** Edge Function `comparecimento-processar` (`verify_jwt: false`, protegida pelo `x-cron-secret`, o mesmo segredo do Vault da divulgação),
+  chamada pelo cron a cada 5 min (`20261210_comparecimento_cron_LIGAR.sql`). Só envia **entre 19h e 22h (Brasília)**, no máximo 5 por clínica por
+  chamada, só para consultas de **hoje** em aberto (agendado/pendente/confirmado), **uma pergunta por número por dia**, nunca para quem tem
+  `sem_divulgacao`. Marca `agenda.comparecimento_perguntado_em` antes de enviar (trava contra envio duplo); se o envio falha, libera para a rodada seguinte.
+- **Resposta:** tratada em `whatsapp-webhook` (`processarRespostaComparecimento`), **antes** da confirmação de consulta. Só age se existir uma
+  **pergunta aberta** para o número (feita nas últimas 24 h, sem resposta, consulta ainda em aberto). `1` → `realizado`; `2` → `faltou`.
+  Só vale a primeira resposta. Fica no histórico da paciente ("Comparecimento (WhatsApp)" / "Falta (WhatsApp)") e dá para desfazer na tela.
+  Sem pergunta aberta, "1"/"2" segue o fluxo antigo (confirmação/remarcação). "Não" sozinho NÃO conta como resposta.
+- **Ordem para ligar:** aplicar `20261210_comparecimento_whatsapp.sql` → publicar as funções `comparecimento-processar` e `whatsapp-webhook` →
+  ligar a clínica → aplicar o `_LIGAR.sql` do cron. Para desligar: `select cron.unschedule('comparecimento-processar')`.
+- Consultas antigas pendentes não são perguntadas (a pergunta é só do dia); continuam no "Resolver agora".
+- Testes: `tests/comparecimento.test.js` (regras e rodada com banco falso) e os casos "comparecimento" em `tests/webhook.test.js`.
