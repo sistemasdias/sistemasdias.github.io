@@ -218,7 +218,7 @@ intervalo/limite diário/horário, anexo de vídeo ou imagem, "responda SAIR". P
 - [x] aplicar `supabase/migrations/20261110_divulgacao_whatsapp.sql` em produção;
 - [x] publicar as Edge Functions `whatsapp-enviar` (v4), `whatsapp-webhook` (v12) e `divulgacao-processar` (v1, `verify_jwt: false`);
 - [x] publicar o site (merge na `main`);
-- [ ] testar "Enviar teste" com o vídeo real num número próprio;
+- [x] testar "Enviar teste" com o vídeo real num número próprio (deu certo, confirmado pelo dono);
 - [x] `20261110_divulgacao_cron_LIGAR.sql` aplicado e `divulgacao_whatsapp` ligado na clínica da Dra. Anna Carolina (10/11/2026);
 - [ ] acompanhar a primeira divulgação real (o envio de vídeo pela Evolution ainda não foi visto funcionando);
 - [x] `admin-roteiro.html` e `ajuda.html` atualizados; **falta o artefato externo de onboarding**;
