@@ -85,9 +85,10 @@ export function escolherConsulta(consultas, hojeISO, janelaDias = 4) {
 
 // ── Resposta à pergunta "Você conseguiu comparecer?" (1 = sim, 2 = não) ──
 // Só vale quando há uma pergunta ABERTA para aquele número (ver escolherPerguntaAberta). Regra de ouro
-// de sempre: só mensagem curta e inequívoca. "Não" sozinho NÃO conta (pode ser resposta a outra coisa).
-const COMPARECEU = new Set(['1', 'compareci', 'eu compareci', 'sim compareci', 'fui', 'eu fui', 'sim fui', 'estive la']);
-const FALTOU = new Set(['2', 'nao compareci', 'nao fui', 'faltei', 'nao consegui ir', 'nao consegui comparecer', 'nao pude ir', 'nao pude comparecer']);
+// de sempre: só mensagem curta e inequívoca.
+// "sim"/"não" valem aqui porque a pergunta pede exatamente isso e só são lidos com uma pergunta ABERTA para o número.
+const COMPARECEU = new Set(['1', 'sim', 's', 'ss', 'compareci', 'eu compareci', 'sim compareci', 'fui', 'eu fui', 'sim fui', 'estive la']);
+const FALTOU = new Set(['2', 'nao', 'n', 'nao compareci', 'nao fui', 'faltei', 'nao consegui ir', 'nao consegui comparecer', 'nao pude ir', 'nao pude comparecer']);
 
 // -> 'compareceu' | 'faltou' | null
 export function classificarComparecimento(texto) {

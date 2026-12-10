@@ -85,7 +85,7 @@ test('rodada: pergunta só na clínica ligada, só na janela, e não repete', as
   assert.strictEqual(enviados[0].instancia, 'iA');
   assert.strictEqual(enviados[0].numero, '17999990001');
   assert.match(enviados[0].texto, /Maria/);
-  assert.match(enviados[0].texto, /\*1\* para SIM ou \*2\* para NÃO/);
+  assert.match(enviados[0].texto, /Responda \*SIM\* ou \*NÃO\*/);
   // segunda rodada: não repete
   assert.strictEqual((await processarComparecimento(db, enviar, as19h)).perguntas, 0);
   assert.strictEqual(enviados.length, 1);
@@ -103,9 +103,9 @@ test('rodada: pergunta só na clínica ligada, só na janela, e não repete', as
 
 test('resposta: só "1"/"2" e variações curtas e inequívocas', async () => {
   const { classificarComparecimento, classificarResposta } = await imp('supabase/functions/whatsapp-webhook/resposta.mjs');
-  for (const t of ['1', ' 1 ', 'Compareci', 'eu compareci', 'sim fui']) assert.strictEqual(classificarComparecimento(t), 'compareceu', t);
-  for (const t of ['2', 'Não compareci', 'nao fui', 'Faltei', 'não consegui ir']) assert.strictEqual(classificarComparecimento(t), 'faltou', t);
-  for (const t of ['não', 'sim', 'ok', '3', '12', 'vou remarcar', 'compareci mas gostaria de falar com a doutora, pode ser?', '', null]) {
+  for (const t of ['1', ' 1 ', 'Sim', 'SIM!', 'Compareci', 'eu compareci', 'sim fui']) assert.strictEqual(classificarComparecimento(t), 'compareceu', t);
+  for (const t of ['2', 'Não', 'NÃO!', 'Não compareci', 'nao fui', 'Faltei', 'não consegui ir']) assert.strictEqual(classificarComparecimento(t), 'faltou', t);
+  for (const t of ['ok', 'talvez', '3', '12', 'sim, mas queria remarcar', 'nao sei', 'vou remarcar', 'compareci mas gostaria de falar com a doutora, pode ser?', '', null]) {
     assert.strictEqual(classificarComparecimento(t), null, String(t));
   }
   // "1" continua sendo "confirmou" na confirmação de consulta: quem decide é haver pergunta aberta

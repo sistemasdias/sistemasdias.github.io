@@ -245,3 +245,17 @@ test('comparecimento: sem pergunta aberta (ou pergunta velha), "1" segue como co
   assert.notStrictEqual(v.agenda[0].status, 'faltou');
   assert.strictEqual(v.agenda[0].paciente_resposta, 'remarcar');    // virou pedido de remarcação, como sempre foi
 });
+
+test('comparecimento: "Sim" e "Não" também respondem a pergunta aberta (e "não sei" ou "talvez" não)', async () => {
+  const a = cenarioComparecimento(); const wa = await montarWebhook(a);
+  await wa.chamar('Sim');
+  assert.strictEqual(a.agenda[0].status, 'realizado');
+  const b = cenarioComparecimento(); const wb = await montarWebhook(b);
+  await wb.chamar('Não');
+  assert.strictEqual(b.agenda[0].status, 'faltou');
+  assert.strictEqual(b.historico_paciente[0].acao, 'Falta (WhatsApp)');
+  const c = cenarioComparecimento(); const wc = await montarWebhook(c);
+  await wc.chamar('não sei'); await wc.chamar('talvez');
+  assert.strictEqual(c.agenda[0].status, 'agendado');            // ambíguo: segue para a recepção
+  assert.strictEqual(c.agenda[0].comparecimento_resposta, null);
+});

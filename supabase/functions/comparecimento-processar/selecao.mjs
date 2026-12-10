@@ -46,5 +46,5 @@ export function montarPergunta(nome, hora) {
   const primeiro = String(nome || '').trim().split(/\s+/)[0] || 'tudo bem';
   const h = String(hora || '').slice(0, 5);
   return `Olá, ${primeiro}! Você conseguiu comparecer à sua consulta de hoje${h ? ` (${h}h)` : ''}?\n\n` +
-    `Responda *1* para SIM ou *2* para NÃO. 💚`;
+    `Responda *SIM* ou *NÃO*. 💚`;
 }
