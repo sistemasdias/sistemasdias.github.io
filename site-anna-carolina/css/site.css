@@ -70,3 +70,5 @@ details p{margin:.6rem 0 0;color:var(--mut)}
   .whats-fixo{padding:.9rem;right:12px;bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.retrato{text-align:center}.retrato img{width:150px;height:150px;border-radius:50%;object-fit:cover;border:4px solid var(--rosa)}.legenda{font-size:.75rem;color:var(--mut);margin:.5rem 0 0}
