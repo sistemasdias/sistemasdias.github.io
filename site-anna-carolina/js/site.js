@@ -1,7 +1,7 @@
 // Configuração do site: preencher antes de publicar.
 var CONFIG = {
   // Somente dígitos, com 55 + DDD + número. Ex.: "5511999999999". Vazio = botão leva à seção de contato.
-  whatsapp: "",
+  whatsapp: "5517982113940",
   whatsappMensagem: "Olá! Gostaria de agendar uma avaliação com a Dra. Anna Carolina.",
   // Agenda online do sistema (já existente).
   agendaUrl: "https://anna-carolina.sistemasdias.com.br/agenda-online.html"

@@ -12,7 +12,7 @@ for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
   if (u.startsWith('#')) { if (u.length > 1 && !ids.has(u.slice(1))) erros.push('âncora sem destino: ' + u); }
   else if (/^https?:/.test(u)) {
     const h = new URL(u).hostname;
-    if (!['fonts.googleapis.com', 'fonts.gstatic.com', 'anna-carolina.sistemasdias.com.br'].includes(h)) erros.push('host inesperado: ' + h);
+    if (!['fonts.googleapis.com', 'fonts.gstatic.com', 'anna-carolina.sistemasdias.com.br', 'www.instagram.com'].includes(h)) erros.push('host inesperado: ' + h);
   } else if (!fs.existsSync(path.join(dir, u))) erros.push('arquivo ausente: ' + u);
 }
 const js = fs.readFileSync(path.join(dir, 'js/site.js'), 'utf8');
